@@ -86,11 +86,11 @@ const Game = {
     let bonus = 0;
     let tag = null;
     if (tags.dive) { bonus += 60; tag = 'SHOOTDODGE'; }
-    if (tags.bt) { bonus += 40; tag = tag || 'TIEMPO BALA'; }
-    if (tags.explosion) { bonus += 75; tag = '¡AY CARAMBA!'; }
-    if (tags.pinata) { bonus += 60; tag = '¡PIÑATAZO!'; }
-    if (tags.tornado) { bonus += 50; tag = '¡EL TORNADO!'; }
-    if (tags.gold) { bonus += 30; tag = tag || 'DE ORO'; }
+    if (tags.bt) { bonus += 40; tag = tag || 'BULLET TIME'; }
+    if (tags.explosion) { bonus += 75; tag = 'KABOOM!'; }
+    if (tags.pinata) { bonus += 60; tag = 'PIÑATA BLAST!'; }
+    if (tags.tornado) { bonus += 50; tag = 'THE TORNADO!'; }
+    if (tags.gold) { bonus += 30; tag = tag || 'GOLDEN'; }
     const points = (T.score + bonus) * this.mult;
     this.score += points;
 
@@ -113,7 +113,7 @@ const Game = {
   },
 
   resetCombo() {
-    if (this.combo >= 6) FX.floater(this.world.player.x, this.world.player.y - 40, 'COMBO PERDIDO', { color: '#c0c0c0' });
+    if (this.combo >= 6) FX.floater(this.world.player.x, this.world.player.y - 40, 'COMBO LOST', { color: '#c0c0c0' });
     this.combo = 0; this.comboT = 0; this.mult = 1;
     UIState.comboPitch = 0;
   },
@@ -217,8 +217,21 @@ const Game = {
         this.timescale = 1;
         if (this.state === 'mpPlaying' && this.mp && MP.respawnT <= 0 && !MPUI.modalOpen) {
           Ent.updatePlayer(rawDt, rawDt);
+        } else if (this.mp) {
+          // player is held (dead / quit modal): vulnerability timers must not
+          // freeze, or an open modal would grant indefinite spawn protection
+          const p = this.world.player;
+          p.iframes = Math.max(0, p.iframes - rawDt);
+          p.hurtT = Math.max(0, p.hurtT - rawDt);
+          p.fireT -= rawDt;
+          p.dive.cd -= rawDt;
+          if (p.dive.active) {
+            p.dive.t += rawDt;
+            if (p.dive.t >= CFG.PLAYER.diveTime) p.dive.active = false;
+          }
         }
         Ent.updateBullets(rawDt, rawDt);
+        Ent.updateFuses(rawDt); // owner-side barrel chains (receivers get 'obst' events)
         if (this.state !== 'mpScoreEnd') Ent.updatePickups(rawDt, rawDt);
         FX.update(rawDt);
         if (this.mp) MP.update(rawDt);

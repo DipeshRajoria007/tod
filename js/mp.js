@@ -22,10 +22,12 @@ const MP = {
   clockT: null, countdownT: 0, endT: 0,
   endInfo: null,           // {win:{type:'player'|'team'|'tie', id?, team?, name?}, b: board}
   respawnT: 0, lastKillerName: null, lastAttacker: null, selfSpectating: false,
-  myName: 'VATO',
+  myName: 'PLAYER',
   matchSeats: {},          // peerId -> FFA color slot
   WKEYS: Object.keys(CFG.WEAPONS),
   _tickAcc: 0, _seq: 0, _clockAcc: 1, _pkAcc: 6, _pkN: 0, _pkClaimed: {}, _pkCd: 0,
+  _pkLive: {},             // host-side ledger {id: {x, y, exp}} — independent of Game.world
+  _hbLast: 0,
 
   isHost() { return this.hostId != null && this.hostId === Net.selfId; },
   wIdx(k) { const i = this.WKEYS.indexOf(k); return i < 0 ? 0 : i; },
@@ -56,6 +58,33 @@ const MP = {
     H.clock = (d) => { this.clockT = d.t; };
     H.end = (d) => this.onEnd(d);
     H.quit = (d, id) => this.onQuit(d, id);
+    // rAF stops in hidden tabs, which would freeze a backgrounded host's clock,
+    // end conditions, pickups and podium auto-return for the whole room. This
+    // timer only acts while the tab is hidden; the rAF paths own it otherwise.
+    this._hbLast = performance.now();
+    setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min(2, (now - this._hbLast) / 1000);
+      this._hbLast = now;
+      if (!document.hidden || !Net.room || !this.isHost()) return;
+      if (this.phase === 'countdown') {
+        this.countdownT -= dt;
+        if (this.countdownT <= 0) { this.phase = 'playing'; this.checkEnd(); }
+      }
+      if (this.phase === 'playing') {
+        if (this.clockT != null) {
+          this.clockT = Math.max(0, this.clockT - dt);
+          this._clockAcc -= dt;
+          if (this._clockAcc <= 0) { this._clockAcc = 1; Net.send('clock', { t: Math.round(this.clockT * 10) / 10 }); }
+          if (this.clockT <= 0) this.endMatch();
+        }
+        this.hostPickups(dt);
+      }
+      if (this.phase === 'ended') {
+        this.endT = Math.max(0, this.endT - dt);
+        if (this.endT <= 0) this.returnToLobby();
+      }
+    }, 250);
   },
 
   // ============================== ROOM LIFECYCLE ==============================
@@ -95,7 +124,7 @@ const MP = {
 
   _clean(name) {
     const n = String(name || '').toUpperCase().replace(/[^A-Z0-9 !¡?¿._-]/g, '').trim();
-    return (n || 'VATO').slice(0, CFG.MP.NAME_MAX);
+    return (n || 'PLAYER').slice(0, CFG.MP.NAME_MAX);
   },
 
   onPeerJoin(id) {
@@ -114,7 +143,7 @@ const MP = {
       if (name) this.feed.unshift({ t: Game.time, type: 'leave', vn: name });
     } else if (name) this.events.push({ type: 'peerLeave', name });
     if (id === this.hostId) {
-      this.hostId = Net.lowestId();
+      this.hostId = this._electHost();
       if (this.isHost()) {
         this.events.push({ type: 'youAreHost' });
         this._clockAcc = 0; // adopt the clock/pickup duties from local prediction
@@ -125,6 +154,21 @@ const MP = {
       }
     }
     if (this.isHost()) { this.broadcastLobby(); this.checkEnd(); }
+  },
+
+  // prefer active match participants, then rostered players, then any peer —
+  // a mid-match joiner (or a room-full reject that is still a transport peer)
+  // must never inherit the match clock with an empty scoreboard. The roster +
+  // spec flags are host-broadcast, so every client elects the same peer.
+  _electHost() {
+    const ids = [Net.selfId, ...Object.keys(Net.peers)];
+    const lowest = (list) => (list.length ? list.reduce((a, b) => (b < a ? b : a)) : null);
+    if (this.phase !== 'lobby') {
+      const active = ids.filter((pid) => this.players[pid] && !this.players[pid].spec);
+      const h = lowest(active);
+      if (h) return h;
+    }
+    return lowest(ids.filter((pid) => this.players[pid])) || Net.lowestId();
   },
 
   onHello(d, id) {
@@ -171,13 +215,16 @@ const MP = {
   },
 
   onLobby(d, from) {
+    // not in the roster yet (hello still in flight) or rejected (room full /
+    // version mismatch): keep waiting — the join screen's timeout gives up
+    if (!d.ros.some((r) => r.id === Net.selfId)) return;
     this.hostId = from;
     this.cfg = d.cfg;
     this.players = {};
     for (const r of d.ros) this.players[r.id] = { n: r.n, t: r.t, spec: !!r.s };
     const me = this.players[Net.selfId];
-    if (me) this.myName = me.n; // host may have deduped it
-    this.selfSpectating = me ? me.spec : d.ph !== 'lobby';
+    this.myName = me.n; // host may have deduped it
+    this.selfSpectating = me.spec;
     Net.markReady();
     if (d.ph === 'lobby' && this.phase !== 'lobby') {
       // the match wrapped up (or the host reset): everyone back to the vestidor
@@ -262,7 +309,10 @@ const MP = {
     this.respawnT = 0;
     this.lastKillerName = null;
     if (!keepSpectate) this.selfSpectating = false;
-    if (was) Game.reset(); // fresh single-player-shaped world as the lobby backdrop
+    if (was) {
+      Game.reset(); // fresh single-player-shaped world as the lobby backdrop
+      AudioSys.stopMusic(); // combat music must not follow you into the lobby
+    }
   },
 
   // ============================== MATCH LIFECYCLE ==============================
@@ -273,7 +323,7 @@ const MP = {
     this.teamScore = [0, 0];
     this.scores = {}; this.matchSeats = {};
     this.clockT = d.cfg.time || null;
-    this._clockAcc = 1; this._pkAcc = 6; this._pkClaimed = {}; this._pkCd = 0; this._seq = 0;
+    this._clockAcc = 1; this._pkAcc = 6; this._pkClaimed = {}; this._pkLive = {}; this._pkCd = 0; this._seq = 0;
     const ids = Object.keys(d.sp).sort();
     ids.forEach((id, i) => { this.matchSeats[id] = i % CFG.MP.COLORS.length; });
     for (const id of ids) {
@@ -305,7 +355,10 @@ const MP = {
     Net.update(rawDt);
     if (this.phase === 'countdown') {
       this.countdownT -= rawDt;
-      if (this.countdownT <= 0) this.phase = 'playing';
+      if (this.countdownT <= 0) {
+        this.phase = 'playing';
+        this.checkEnd(); // opponents may have quit during the countdown
+      }
     }
     if (this.phase === 'ended') {
       this.endT = Math.max(0, this.endT - rawDt);
@@ -342,7 +395,10 @@ const MP = {
     if (Game.mp) return; // participants run the full update() instead
     if (this.phase === 'countdown') {
       this.countdownT -= rawDt;
-      if (this.countdownT <= 0) this.phase = 'playing';
+      if (this.countdownT <= 0) {
+        this.phase = 'playing';
+        this.checkEnd();
+      }
     }
     if (this.phase === 'playing' && this.clockT != null) {
       this.clockT = Math.max(0, this.clockT - rawDt);
@@ -352,6 +408,7 @@ const MP = {
         if (this.clockT <= 0) this.endMatch();
       }
     }
+    if (this.isHost() && this.phase === 'playing') this.hostPickups(rawDt);
     if (this.phase === 'ended') {
       this.endT = Math.max(0, this.endT - rawDt);
       if (this.isHost() && this.endT <= 0) this.returnToLobby();
@@ -508,7 +565,8 @@ const MP = {
 
   onLocalDeath() {
     const p = Game.world.player;
-    const killer = this.lastAttacker && this.scores[this.lastAttacker] ? this.lastAttacker : null;
+    const killer = this.lastAttacker && this.lastAttacker !== Net.selfId
+      && this.scores[this.lastAttacker] ? this.lastAttacker : null;
     Net.send('death', { k: killer });
     this.onDeath({ k: killer }, Net.selfId); // sends never loop back: self-apply
     this.respawnT = CFG.MP.RESPAWN;
@@ -601,15 +659,20 @@ const MP = {
 
   // ============================== HOST SERVICES ==============================
   hostPickups(rawDt) {
+    // the ledger, not Game.world, is the source of truth: it keeps working when
+    // the acting host is spectating from the lobby (quit or migrated in)
+    const now = performance.now();
+    for (const id in this._pkLive) if (this._pkLive[id].exp < now) delete this._pkLive[id];
     this._pkAcc -= rawDt;
     if (this._pkAcc > 0) return;
     this._pkAcc = CFG.MP.PICKUP_EVERY;
-    const list = Game.world.pickups;
-    if (list.length >= CFG.MP.PICKUP_MAX) return;
-    // pick a spot without a pickup already sitting on it
+    if (Object.keys(this._pkLive).length >= CFG.MP.PICKUP_MAX) return;
     const spots = CFG.MP.PICKUP_SPOTS.filter(([fx, fy]) => {
       const x = Level.W * fx, y = Level.H * fy;
-      return !list.some((pk) => U.dist2(pk.x, pk.y, x, y) < 60 * 60);
+      for (const id in this._pkLive) {
+        if (U.dist2(this._pkLive[id].x, this._pkLive[id].y, x, y) < 60 * 60) return false;
+      }
+      return true;
     });
     if (!spots.length) return;
     const [fx, fy] = U.pick(spots);
@@ -618,6 +681,7 @@ const MP = {
       ty: U.pick(CFG.MP.PICKUP_TYPES),
       x: Math.round(Level.W * fx), y: Math.round(Level.H * fy),
     };
+    this._pkLive[d.id] = { x: d.x, y: d.y, exp: now + 30000 };
     Net.send('pkSpawn', d);
     this.onPkSpawn(d);
   },
@@ -640,6 +704,7 @@ const MP = {
     // host migration (the claimer only asks while actually touching the pickup)
     if (!this.isHost() || this._pkClaimed[d.id]) return;
     this._pkClaimed[d.id] = true;
+    delete this._pkLive[d.id];
     const msg = { id: d.id, p: from };
     Net.send('pkTaken', msg);
     this.onPkTaken(msg);
@@ -705,13 +770,23 @@ const MP = {
     return n;
   },
 
+  _teamAlive() {
+    const alive = [0, 0];
+    for (const id in this.scores) if (!this.scores[id].gone) alive[this.scores[id].t]++;
+    return alive;
+  },
+
   checkEnd() {
     if (this.phase !== 'playing' || !this.isHost()) return;
+    if (!Object.keys(this.scores).length) return; // never end a match we're not tracking
     const F = this.cfg.frag;
     let over = this.activeCount() < 2; // everyone else left
     if (!over) {
-      if (this.cfg.mode === 'tdm') over = this.teamScore[0] >= F || this.teamScore[1] >= F;
-      else for (const id in this.scores) if (this.scores[id].k >= F) { over = true; break; }
+      if (this.cfg.mode === 'tdm') {
+        const alive = this._teamAlive();
+        over = alive[0] === 0 || alive[1] === 0
+          || this.teamScore[0] >= F || this.teamScore[1] >= F;
+      } else for (const id in this.scores) if (this.scores[id].k >= F) { over = true; break; }
     }
     if (over) this.endMatch();
   },
@@ -725,12 +800,19 @@ const MP = {
 
   computeWinner() {
     if (this.cfg.mode === 'tdm') {
+      // a fully-forfeited team loses outright, whatever the frag totals say
+      const alive = this._teamAlive();
+      if (alive[0] === 0 && alive[1] > 0) return { type: 'team', team: 1, name: CFG.MP.TEAMS[1].name };
+      if (alive[1] === 0 && alive[0] > 0) return { type: 'team', team: 0, name: CFG.MP.TEAMS[0].name };
       if (this.teamScore[0] === this.teamScore[1]) return { type: 'tie' };
       const t = this.teamScore[0] > this.teamScore[1] ? 0 : 1;
       return { type: 'team', team: t, name: CFG.MP.TEAMS[t].name };
     }
+    // FFA: players who abandoned the match forfeit their shot at the crown
+    let pool = Object.keys(this.scores).filter((id) => !this.scores[id].gone);
+    if (!pool.length) pool = Object.keys(this.scores);
     let bid = null, bk = -1, tie = false;
-    for (const id in this.scores) {
+    for (const id of pool) {
       const s = this.scores[id];
       if (s.k > bk) { bk = s.k; bid = id; tie = false; }
       else if (s.k === bk) tie = true;

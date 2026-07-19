@@ -92,7 +92,7 @@ const Waves = {
     if (this.queue.length === 0 && !alive) {
       this.state = 'break';
       this.breakT = 4.2;
-      Game.addScore(this.n * 250, world.player.x, world.player.y - 40, `OLA ${this.n} ¡LIMPIA!`);
+      Game.addScore(this.n * 250, world.player.x, world.player.y - 40, `WAVE ${this.n} CLEAR!`);
       AudioSys.sfx('wave');
       // supply drop near the fountain
       const a = Math.random() * TAU;

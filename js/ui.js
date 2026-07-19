@@ -51,8 +51,8 @@ const UI = {
     ctx.translate(24, 26);
     ctx.rotate(-0.02);
     this.bar(ctx, 0, 0, 250, 18, p.hp / p.maxHp,
-      p.hp < 30 && Math.sin(Game.time * 10) > 0 ? '#ff4d33' : '#7ed957', 'SALUD');
-    this.bar(ctx, 0, 34, 190, 12, p.meter / CFG.PLAYER.meterMax, CFG.C.teal, 'TIEMPO BALA [SHIFT]');
+      p.hp < 30 && Math.sin(Game.time * 10) > 0 ? '#ff4d33' : '#7ed957', 'HEALTH');
+    this.bar(ctx, 0, 34, 190, 12, p.meter / CFG.PLAYER.meterMax, CFG.C.teal, 'BULLET TIME [SHIFT]');
     ctx.restore();
 
     // ---- top-right: score + multiplier ----
@@ -136,12 +136,12 @@ const UI = {
 
     // ---- wave banner ----
     if (Waves.state === 'break' && Waves.n > 0) {
-      this.poster(ctx, `OLA ${Waves.n + 1} VIENE...`, CFG.VW / 2, 120, 42, { fill: CFG.C.paper });
+      this.poster(ctx, `WAVE ${Waves.n + 1} INCOMING...`, CFG.VW / 2, 120, 42, { fill: CFG.C.paper });
     } else if (Waves.bannerT > 0) {
       const k = U.easeOutCubic(Math.min(1, (2.2 - Waves.bannerT) / 0.35));
       const alpha = Waves.bannerT < 0.4 ? Waves.bannerT / 0.4 : 1;
       ctx.globalAlpha = alpha;
-      this.poster(ctx, Waves.bossWave ? '¡EL JEFE!' : `OLA ${Waves.n}`, CFG.VW / 2, 60 + k * 60,
+      this.poster(ctx, Waves.bossWave ? 'THE BOSS!' : `WAVE ${Waves.n}`, CFG.VW / 2, 60 + k * 60,
         Waves.bossWave ? 64 : 52, { fill: Waves.bossWave ? '#ff5a3c' : CFG.C.paper });
       ctx.globalAlpha = 1;
     }
@@ -155,9 +155,9 @@ const UI = {
       ctx.textAlign = 'center';
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(25,12,5,0.85)';
-      ctx.strokeText('EL JEFE', 0, 0);
+      ctx.strokeText('THE BOSS', 0, 0);
       ctx.fillStyle = '#ff5a3c';
-      ctx.fillText('EL JEFE', 0, 0);
+      ctx.fillText('THE BOSS', 0, 0);
       this.bar(ctx, -180, 8, 360, 13, boss.hp / boss.maxHp, '#ff5a3c');
       ctx.restore();
     }
@@ -167,9 +167,9 @@ const UI = {
     ctx.textAlign = 'left';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(25,12,5,0.85)';
-    ctx.strokeText(`OLA ${Waves.n || 1}`, 24, 84);
+    ctx.strokeText(`WAVE ${Waves.n || 1}`, 24, 84);
     ctx.fillStyle = '#ffd9a0';
-    ctx.fillText(`OLA ${Waves.n || 1}`, 24, 84);
+    ctx.fillText(`WAVE ${Waves.n || 1}`, 24, 84);
   },
 
   drawWeaponPanel(ctx, p) { // bottom-left weapon + ammo (shared with the MP HUD)
@@ -187,9 +187,9 @@ const UI = {
     ctx.fillStyle = wkey === 'golden' || wkey === 'mariachi' ? CFG.C.gold : CFG.C.paper;
     ctx.fillText(w.name, 0, 0);
     this.hudFont(ctx, 21);
-    ctx.strokeText(`BALAS ${ammoTxt}`, 0, 24);
+    ctx.strokeText(`AMMO ${ammoTxt}`, 0, 24);
     ctx.fillStyle = '#ffd9a0';
-    ctx.fillText(`BALAS ${ammoTxt}`, 0, 24);
+    ctx.fillText(`AMMO ${ammoTxt}`, 0, 24);
     if (p.locoActive && CFG.LOCO[p.locoActive].dur > 0) {
       const k = p.locoT / CFG.LOCO[p.locoActive].dur;
       ctx.fillStyle = 'rgba(25,12,5,0.6)';
@@ -356,7 +356,7 @@ const UI = {
     this.hudFont(ctx, 24);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd9a0';
-    ctx.fillText('— un homenaje a TOTAL OVERDOSE —', CFG.VW / 2, 356);
+    ctx.fillText('— a TOTAL OVERDOSE fan homage —', CFG.VW / 2, 356);
 
     // controls card
     const cx = CFG.VW / 2, cy = 470;
@@ -372,10 +372,10 @@ const UI = {
     ctx.fillStyle = CFG.C.ink;
     ctx.textAlign = 'left';
     const L = [
-      ['WASD', 'moverse', 'SHIFT', 'tiempo bala'],
-      ['RATÓN', 'apuntar y disparar', 'Q', 'loco move'],
-      ['ESPACIO', 'shootdodge (esquiva)', 'P / ESC', 'pausa'],
-      ['M', 'silenciar música', 'R', 'reiniciar'],
+      ['WASD', 'move', 'SHIFT', 'bullet time'],
+      ['MOUSE', 'aim + shoot', 'Q', 'loco move'],
+      ['SPACE', 'shootdodge (dive)', 'P / ESC', 'pause'],
+      ['M', 'mute music', 'R', 'restart'],
     ];
     L.forEach((row, i) => {
       const y = -38 + i * 30;
@@ -394,15 +394,15 @@ const UI = {
       this.hudFont(ctx, 20);
       ctx.textAlign = 'center';
       ctx.fillStyle = CFG.C.gold;
-      ctx.fillText(`MEJOR PUNTAJE: ${Game.best}`, CFG.VW / 2, 572);
+      ctx.fillText(`BEST SCORE: ${Game.best}`, CFG.VW / 2, 572);
     }
-    MPUI.button(ctx, MPUI.R.titleSolo, 'UN JUGADOR', { size: 30 });
-    MPUI.button(ctx, MPUI.R.titleMp, 'MULTIJUGADOR (LAN)', { size: 30, enabled: MPUI.netReady() });
+    MPUI.button(ctx, MPUI.R.titleSolo, 'SINGLE PLAYER', { size: 30 });
+    MPUI.button(ctx, MPUI.R.titleMp, 'MULTIPLAYER (LAN)', { size: 30, enabled: MPUI.netReady() });
     if (!MPUI.netReady()) {
       this.hudFont(ctx, 15);
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(246,226,184,0.55)';
-      ctx.fillText(Net.status === 'loading' ? 'cargando la red…' : 'sin internet — multijugador no disponible',
+      ctx.fillText(Net.status === 'loading' ? 'loading network…' : 'no internet — multiplayer unavailable',
         CFG.VW / 2, 716);
     }
   },
@@ -410,37 +410,37 @@ const UI = {
   drawPause(ctx) {
     ctx.fillStyle = 'rgba(24,10,4,0.55)';
     ctx.fillRect(0, 0, CFG.VW, CFG.VH);
-    this.poster(ctx, 'PAUSA', CFG.VW / 2, 300, 90);
+    this.poster(ctx, 'PAUSED', CFG.VW / 2, 300, 90);
     this.hudFont(ctx, 24);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd9a0';
-    ctx.fillText('P o ESC para seguir  ·  M silencia  ·  R reinicia', CFG.VW / 2, 380);
+    ctx.fillText('P or ESC to resume  ·  M to mute  ·  R to restart', CFG.VW / 2, 380);
   },
 
   drawGameOver(ctx) {
     ctx.fillStyle = `rgba(70,8,4,${0.5 + Math.sin(Game.time * 1.5) * 0.05})`;
     ctx.fillRect(0, 0, CFG.VW, CFG.VH);
-    this.poster(ctx, '¡TE MATARON!', CFG.VW / 2, 230, 84, { fill: '#ff5a3c' });
+    this.poster(ctx, 'YOU GOT KILLED!', CFG.VW / 2, 230, 84, { fill: '#ff5a3c' });
     this.hudFont(ctx, 30);
     ctx.textAlign = 'center';
     ctx.fillStyle = CFG.C.paper;
-    ctx.fillText(`PUNTAJE  ${Game.score}`, CFG.VW / 2, 320);
+    ctx.fillText(`SCORE  ${Game.score}`, CFG.VW / 2, 320);
     ctx.fillStyle = '#ffd9a0';
     this.hudFont(ctx, 24);
-    ctx.fillText(`llegaste a la ola ${Waves.n}`, CFG.VW / 2, 356);
+    ctx.fillText(`you made it to wave ${Waves.n}`, CFG.VW / 2, 356);
     if (Game.score >= Game.best && Game.score > 0) {
       const pulse = 1 + Math.sin(Game.time * 6) * 0.06;
       ctx.save();
       ctx.translate(CFG.VW / 2, 410);
       ctx.scale(pulse, pulse);
-      this.poster(ctx, '¡NUEVO RECORD!', 0, 0, 36, { fill: CFG.C.gold, rot: -0.03 });
+      this.poster(ctx, 'NEW RECORD!', 0, 0, 36, { fill: CFG.C.gold, rot: -0.03 });
       ctx.restore();
     } else if (Game.best > 0) {
-      ctx.fillText(`mejor: ${Game.best}`, CFG.VW / 2, 400);
+      ctx.fillText(`best: ${Game.best}`, CFG.VW / 2, 400);
     }
     const pulse = 0.6 + Math.abs(Math.sin(Game.time * 2.4)) * 0.4;
     ctx.globalAlpha = pulse;
-    this.poster(ctx, 'CLIC O [R] PARA OTRA', CFG.VW / 2, 520, 36, { rot: 0 });
+    this.poster(ctx, 'CLICK OR [R] TO GO AGAIN', CFG.VW / 2, 520, 36, { rot: 0 });
     ctx.globalAlpha = 1;
   },
 
@@ -450,7 +450,7 @@ const UI = {
     ctx.fillRect(0, 0, CFG.VW, CFG.VH);
     ctx.fillStyle = 'rgba(10,30,28,0.25)';
     for (let y = (Game.time * 300) % 8; y < CFG.VH; y += 8) ctx.fillRect(0, y, CFG.VW, 2);
-    this.poster(ctx, '◀◀ REBOTE', CFG.VW / 2, CFG.VH / 2 - 120, 64, { fill: CFG.C.teal, rot: 0 });
+    this.poster(ctx, '◀◀ REBOUND', CFG.VW / 2, CFG.VH / 2 - 120, 64, { fill: CFG.C.teal, rot: 0 });
     // edge streaks
     ctx.strokeStyle = 'rgba(200,255,245,0.35)';
     ctx.lineWidth = 2;
@@ -520,7 +520,7 @@ const UI = {
       this.hudFont(ctx, 16);
       ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(246,226,184,0.6)';
-      ctx.fillText('MUDO [M]', CFG.VW - 14, CFG.VH - 12);
+      ctx.fillText('MUTED [M]', CFG.VW - 14, CFG.VH - 12);
     }
   },
 };
