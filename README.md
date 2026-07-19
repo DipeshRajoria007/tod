@@ -28,7 +28,20 @@ from a CDN at runtime.
 2. One player hits **MULTIPLAYER (LAN) → CREATE MATCH** and reads out the
    5-letter room code.
 3. Everyone else joins with **JOIN WITH CODE**.
-4. The host picks the mode, frag limit and time limit, then **GO!**
+4. The host picks the mode, **map**, frag limit and time limit, then **GO!**
+
+### Maps
+
+Five arenas, each with its own play style (pick on the title screen for solo,
+or in the lobby as host — everyone's lobby previews the arena live):
+
+| Map | Twist |
+| --- | --- |
+| **The Plaza** | the balanced border-town classic |
+| **Powder Depot** | barrel stacks and powder trails — one shot chains the whole yard |
+| **Back Alleys** | an adobe maze; every corner is a shotgun ambush |
+| **The Bullring** | almost no cover, +15% move speed and faster dives — pure duels |
+| **Night Market** | you see only your lantern's glow; hunt by muzzle flash |
 
 Notes: internet is needed only at join time (signaling + the CDN import) —
 gameplay traffic stays on the LAN at ~1-5 ms. Bullet time, the Rebound and Loco

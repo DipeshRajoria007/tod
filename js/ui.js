@@ -392,12 +392,26 @@ const UI = {
 
     if (Game.best > 0) {
       this.hudFont(ctx, 20);
-      ctx.textAlign = 'center';
+      ctx.textAlign = 'right';
       ctx.fillStyle = CFG.C.gold;
-      ctx.fillText(`BEST SCORE: ${Game.best}`, CFG.VW / 2, 572);
+      ctx.fillText(`BEST SCORE: ${Game.best}`, CFG.VW - 24, 40);
     }
-    MPUI.button(ctx, MPUI.R.titleSolo, 'SINGLE PLAYER', { size: 30 });
-    MPUI.button(ctx, MPUI.R.titleMp, 'MULTIPLAYER (LAN)', { size: 30, enabled: MPUI.netReady() });
+    // map selector (arrows or ◀/▶ keys); the arena behind is a live preview
+    const mdef = Level.MAPS[Game.spMap] || Level.MAPS.plaza;
+    MPUI.button(ctx, MPUI.R.titleMapL, '◀', { size: 18 });
+    MPUI.button(ctx, MPUI.R.titleMapR, '▶', { size: 18 });
+    this.hudFont(ctx, 26);
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(25,12,5,0.85)';
+    ctx.strokeText(mdef.name, CFG.VW / 2, 584);
+    ctx.fillStyle = CFG.C.gold;
+    ctx.fillText(mdef.name, CFG.VW / 2, 584);
+    this.hudFont(ctx, 14);
+    ctx.fillStyle = 'rgba(246,226,184,0.6)';
+    ctx.fillText(mdef.desc, CFG.VW / 2, 604);
+    MPUI.button(ctx, MPUI.R.titleSolo, 'SINGLE PLAYER', { size: 28 });
+    MPUI.button(ctx, MPUI.R.titleMp, 'MULTIPLAYER (LAN)', { size: 28, enabled: MPUI.netReady() });
     if (!MPUI.netReady()) {
       this.hudFont(ctx, 15);
       ctx.textAlign = 'center';
@@ -462,6 +476,27 @@ const UI = {
       ctx.lineTo(((i * 197) % CFG.VW) + len, y);
       ctx.stroke();
     }
+  },
+
+  // Night Market: darkness with a lantern radius around the local player.
+  // Drawn over the world, under the HUD — ghosts/bullets beyond the glow are
+  // naturally hidden beneath it.
+  drawNight(ctx) {
+    const p = Game.world.player;
+    const px = CFG.VW / 2 + (p.x - Game.camX) * Game.zoom;
+    const py = CFG.VH / 2 + (p.y - Game.camY) * Game.zoom;
+    const R = 280 * Game.zoom;
+    const dark = ctx.createRadialGradient(px, py, R * 0.45, px, py, R);
+    dark.addColorStop(0, 'rgba(6,4,14,0)');
+    dark.addColorStop(0.75, 'rgba(6,4,14,0.55)');
+    dark.addColorStop(1, 'rgba(6,4,14,0.92)'); // clamps past R: constant darkness
+    ctx.fillStyle = dark;
+    ctx.fillRect(0, 0, CFG.VW, CFG.VH);
+    const warm = ctx.createRadialGradient(px, py, 0, px, py, R * 0.5);
+    warm.addColorStop(0, 'rgba(255,190,90,0.10)');
+    warm.addColorStop(1, 'rgba(255,190,90,0)');
+    ctx.fillStyle = warm;
+    ctx.fillRect(0, 0, CFG.VW, CFG.VH);
   },
 
   drawGrade(ctx) {

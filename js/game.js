@@ -6,6 +6,8 @@ const Game = {
   dpr: 1, fit: 1, ox: 0, oy: 0,       // design-space -> backing-store mapping
   state: 'title',
   mp: false,                          // true while playing a multiplayer match
+  mapKey: 'plaza',                    // map the world is currently built as
+  spMap: 'plaza',                     // persisted single-player map choice
   world: null,
   time: 0, timescale: 1,
   camX: 0, camY: 0, zoom: 1,
@@ -29,6 +31,9 @@ const Game = {
     Net.init();
     MP.wire();
     try { this.best = parseInt(localStorage.getItem('locura_best') || '0', 10) || 0; } catch (e) { this.best = 0; }
+    try { this.spMap = localStorage.getItem('locura_map') || 'plaza'; } catch (e) { this.spMap = 'plaza'; }
+    if (!Level.MAPS[this.spMap]) this.spMap = 'plaza';
+    this.mapKey = this.spMap;
     this.reset();
     this.state = 'title';
     document.addEventListener('visibilitychange', () => {
@@ -56,7 +61,7 @@ const Game = {
   },
 
   reset() {
-    Level.build();
+    Level.build(this.mapKey);
     const px = Level.W / 2, py = Level.H / 2 + 170;
     this.world = {
       player: Ent.makePlayer(px, py),
@@ -192,7 +197,15 @@ const Game = {
       case 'title': {
         this.timescale = 1;
         FX.update(rawDt);
-        if (MPUI.click(MPUI.R.titleSolo) || Input.pressed.has('Enter')) {
+        const mapDir = (MPUI.click(MPUI.R.titleMapL) || Input.pressed.has('ArrowLeft')) ? -1
+          : (MPUI.click(MPUI.R.titleMapR) || Input.pressed.has('ArrowRight')) ? 1 : 0;
+        if (mapDir) {
+          this.spMap = MPUI.cycle(Level.MAP_KEYS, this.spMap, mapDir);
+          try { localStorage.setItem('locura_map', this.spMap); } catch (e) { /* private mode */ }
+          this.mapKey = this.spMap;
+          this.reset(); // instant arena preview behind the title
+          AudioSys.sfx('click');
+        } else if (MPUI.click(MPUI.R.titleSolo) || Input.pressed.has('Enter')) {
           this.reset();
           this.state = 'playing';
           Input.mouse.down = false; // the starting click must not fire the gun
@@ -384,6 +397,13 @@ const Game = {
     for (const b of this.world.bullets) Ent.drawBullet(ctx, b);
     FX.renderWorld(ctx);
     ctx.restore();
+
+    // night maps: lantern-radius vision, over the world and under the HUD
+    if (Level.mod().night && (this.state === 'playing' || this.state === 'paused'
+      || this.state === 'rewinding' || this.state === 'dying'
+      || this.state === 'mpPlaying' || this.state === 'mpCountdown')) {
+      UI.drawNight(ctx);
+    }
 
     // ---- UI / overlays ----
     if (this.state === 'playing' || this.state === 'paused' || this.state === 'rewinding' || this.state === 'dying') {

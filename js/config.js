@@ -50,7 +50,7 @@ const CFG = {
   },
 
   MP: { // LAN multiplayer (see js/net.js, js/mp.js, js/mpui.js)
-    PROTO: 1, APP_ID: 'total-locura-v1',
+    PROTO: 2, APP_ID: 'total-locura-v1', // v2: per-map matches (cfg.map)
     MAX_PLAYERS: 8,
     TICK: 20,               // player-state broadcasts per second
     INTERP: 0.10,           // ghosts render this far in the past (s) to absorb jitter
@@ -61,8 +61,7 @@ const CFG = {
     TIME_LIMITS: [180, 300, 600],
     PICKUP_EVERY: 11, PICKUP_MAX: 5,
     PICKUP_TYPES: ['health', 'health', 'smg', 'shotgun'], // weighted pick
-    EXTRA_SPAWNS: [[0.5, 0.68], [0.28, 0.5], [0.72, 0.5]], // world-fraction points beyond Level.gates
-    PICKUP_SPOTS: [[0.5, 0.3], [0.5, 0.7], [0.3, 0.5], [0.7, 0.5], [0.35, 0.26], [0.65, 0.74]],
+    // spawn + pickup points are per-map now: see Level.MAPS[key].spawns/pickups
     NAME_MAX: 10,
     // FFA identity triples (jacket/rim/band); slot assigned per player at match start
     COLORS: [
