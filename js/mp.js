@@ -13,7 +13,7 @@ const MP = {
   phase: 'lobby',          // lobby | countdown | playing | ended  (host-driven)
   hostId: null,
   players: {},             // peerId -> {n, t, spec}  (roster incl. self; host-authoritative)
-  cfg: { mode: 'ffa', frag: 10, time: 300 },
+  cfg: { mode: 'ffa', frag: 10, time: 300, map: 'plaza' },
   ghosts: {},              // peerId -> ghost (player-shaped so Ent.drawPlayer works on it)
   scores: {},              // peerId -> {n, t, k, d, gone}  (match roster, from death events)
   teamScore: [0, 0],
@@ -95,6 +95,8 @@ const MP = {
     this.myName = this._clean(name);
     this.hostId = Net.selfId;
     this.players[Net.selfId] = { n: this.myName, t: 0, spec: false };
+    const mk = this.cfg.map || 'plaza'; // cfg persists between rooms: preview it
+    if (Game.mapKey !== mk) { Game.mapKey = mk; Game.reset(); }
     return true;
   },
 
@@ -109,6 +111,10 @@ const MP = {
     Net.leave();
     this._resetRoom();
     this._exitMatch();
+    if (Game.mapKey !== Game.spMap) { // back to the single-player selection
+      Game.mapKey = Game.spMap;
+      Game.reset();
+    }
   },
 
   _resetRoom() {
@@ -219,7 +225,12 @@ const MP = {
     // version mismatch): keep waiting — the join screen's timeout gives up
     if (!d.ros.some((r) => r.id === Net.selfId)) return;
     this.hostId = from;
+    const prevMap = this.cfg && this.cfg.map;
     this.cfg = d.cfg;
+    if (!Game.mp && d.cfg.map && d.cfg.map !== prevMap && Level.MAPS[d.cfg.map]) {
+      Game.mapKey = d.cfg.map; // mirror the host's pick in the lobby backdrop
+      Game.reset();
+    }
     this.players = {};
     for (const r of d.ros) this.players[r.id] = { n: r.n, t: r.t, spec: !!r.s };
     const me = this.players[Net.selfId];
@@ -240,6 +251,10 @@ const MP = {
     if (!this.isHost() || this.phase !== 'lobby') return;
     Object.assign(this.cfg, patch);
     this.broadcastLobby();
+    if (patch.map && !Game.mp) { // live arena preview behind the lobby
+      Game.mapKey = patch.map;
+      Game.reset();
+    }
   },
 
   setTeam(t) {
@@ -335,6 +350,9 @@ const MP = {
     if (!(Net.selfId in d.sp)) { this.selfSpectating = true; return; } // arrived a beat too late
     this.selfSpectating = false;
     Game.mp = true;
+    // the start message is the single source of truth for the arena — identical
+    // obstacle ids on every client is what obstacle-damage sync rides on
+    Game.mapKey = (d.cfg && d.cfg.map) || 'plaza';
     Game.reset();
     this.ghosts = {};
     for (const id of ids) {
@@ -635,9 +653,7 @@ const MP = {
   },
 
   spawnPoints() {
-    const pts = Level.gates.map((g) => [g.x, g.y]);
-    for (const [fx, fy] of CFG.MP.EXTRA_SPAWNS) pts.push([Level.W * fx, Level.H * fy]);
-    return pts;
+    return Level.mapDef().spawns.map(([fx, fy]) => [Level.W * fx, Level.H * fy]);
   },
 
   pickSpawn() {
@@ -667,7 +683,7 @@ const MP = {
     if (this._pkAcc > 0) return;
     this._pkAcc = CFG.MP.PICKUP_EVERY;
     if (Object.keys(this._pkLive).length >= CFG.MP.PICKUP_MAX) return;
-    const spots = CFG.MP.PICKUP_SPOTS.filter(([fx, fy]) => {
+    const spots = Level.mapDef().pickups.filter(([fx, fy]) => {
       const x = Level.W * fx, y = Level.H * fy;
       for (const id in this._pkLive) {
         if (U.dist2(this._pkLive[id].x, this._pkLive[id].y, x, y) < 60 * 60) return false;

@@ -50,7 +50,7 @@ const Ent = {
       p.dive.active = true;
       p.dive.t = 0;
       p.dive.dx = dx / len; p.dive.dy = dy / len;
-      p.dive.cd = P.diveCooldown + P.diveTime;
+      p.dive.cd = (P.diveCooldown + P.diveTime) * Level.mod().diveCdMul;
       AudioSys.sfx('dive');
       FX.dust(p.x, p.y, 8);
     }
@@ -65,7 +65,7 @@ const Ent = {
       if (p.dive.t >= P.diveTime) p.dive.active = false;
     } else {
       const [ax, ay] = Input.axis();
-      const spd = P.speed * (p.locoActive === 'tornado' ? 1.25 : 1);
+      const spd = P.speed * (p.locoActive === 'tornado' ? 1.25 : 1) * Level.mod().speedMul;
       p.vx = U.damp(p.vx, ax * spd, 14, pdt);
       p.vy = U.damp(p.vy, ay * spd, 14, pdt);
       p.moving = !!(ax || ay);
@@ -1150,6 +1150,23 @@ const Ent = {
         }
         ctx.fillStyle = CFG.C.pink;
         ctx.beginPath(); ctx.arc(o.x + 2, o.y - o.r * 0.6, 2.5, 0, TAU); ctx.fill();
+        break;
+      }
+      case 'rock': { // big flat boulder (Bullring corners)
+        ctx.fillStyle = '#8f8478';
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,240,210,0.12)';
+        ctx.beginPath(); ctx.arc(o.x - o.r * 0.18, o.y - o.r * 0.22, o.r * 0.72, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#6b6156';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.r - 2, 0, TAU); ctx.stroke();
+        ctx.lineWidth = 2;
+        for (const [a1, a2, k] of [[0.2, 0.9, 0.55], [2.4, 3.0, 0.7], [4.2, 4.9, 0.45]]) {
+          ctx.beginPath();
+          ctx.moveTo(o.x + Math.cos(a1) * o.r * k, o.y + Math.sin(a1) * o.r * k);
+          ctx.lineTo(o.x + Math.cos(a2) * o.r * (k + 0.2), o.y + Math.sin(a2) * o.r * (k + 0.2));
+          ctx.stroke();
+        }
         break;
       }
       case 'fountain': {

@@ -19,8 +19,10 @@ const MPUI = {
 
   // ---- hit-test helpers: one rect table so draw + update can never drift ----
   R: {
-    titleSolo: [CFG.VW / 2 - 230, 592, 460, 50],
-    titleMp: [CFG.VW / 2 - 230, 652, 460, 50],
+    titleSolo: [CFG.VW / 2 - 230, 614, 460, 44],
+    titleMp: [CFG.VW / 2 - 230, 666, 460, 44],
+    titleMapL: [CFG.VW / 2 - 240, 560, 36, 32],
+    titleMapR: [CFG.VW / 2 + 204, 560, 36, 32],
     nameOk: [CFG.VW / 2 - 170, 430, 340, 56],
     nameBack: [40, CFG.VH - 88, 200, 48],
     menuCreate: [CFG.VW / 2 - 260, 300, 520, 72],
@@ -33,11 +35,12 @@ const MPUI = {
     codeCopy: [CFG.VW / 2 - 220, 66, 440, 92],
     lobbyLeave: [40, CFG.VH - 84, 200, 54],
     lobbyStart: [CFG.VW / 2 - 180, CFG.VH - 96, 360, 66],
-    modeFfa: [640, 262, 270, 44],
-    modeTdm: [918, 262, 270, 44],
-    fragL: [950, 328, 40, 40], fragR: [1120, 328, 40, 40],
-    timeL: [950, 388, 40, 40], timeR: [1120, 388, 40, 40],
-    teamA: [640, 452, 270, 168], teamB: [918, 452, 270, 168],
+    modeFfa: [640, 254, 270, 40],
+    modeTdm: [918, 254, 270, 40],
+    mapL: [906, 302, 36, 36], mapR: [1150, 302, 36, 36],
+    fragL: [950, 368, 36, 36], fragR: [1120, 368, 36, 36],
+    timeL: [950, 414, 36, 36], timeR: [1120, 414, 36, 36],
+    teamA: [640, 468, 270, 150], teamB: [918, 468, 270, 150],
     confirmYes: [CFG.VW / 2 - 230, 420, 210, 54],
     confirmNo: [CFG.VW / 2 + 20, 420, 210, 54],
     endBack: [CFG.VW / 2 - 180, 668, 360, 46],
@@ -338,6 +341,8 @@ const MPUI = {
       if (this.click(this.R.fragR)) { MP.setConfig({ frag: this.cycle(CFG.MP.FRAG_LIMITS, MP.cfg.frag, 1) }); AudioSys.sfx('click'); }
       if (this.click(this.R.timeL)) { MP.setConfig({ time: this.cycle(CFG.MP.TIME_LIMITS, MP.cfg.time, -1) }); AudioSys.sfx('click'); }
       if (this.click(this.R.timeR)) { MP.setConfig({ time: this.cycle(CFG.MP.TIME_LIMITS, MP.cfg.time, 1) }); AudioSys.sfx('click'); }
+      if (this.click(this.R.mapL)) { MP.setConfig({ map: this.cycle(Level.MAP_KEYS, MP.cfg.map || 'plaza', -1) }); AudioSys.sfx('click'); }
+      if (this.click(this.R.mapR)) { MP.setConfig({ map: this.cycle(Level.MAP_KEYS, MP.cfg.map || 'plaza', 1) }); AudioSys.sfx('click'); }
       if (this.canStart() && this.click(this.R.lobbyStart)) MP.requestStart();
     }
     if (!holding && MP.cfg.mode === 'tdm') {
@@ -636,7 +641,7 @@ const MPUI = {
     UI.hudFont(ctx, 20);
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(246,226,184,0.7)';
-    ctx.fillText('MODE', 640, 250);
+    ctx.fillText('MODE', 640, 246);
     // mode segments
     const seg = (r, label, active) => {
       ctx.save();
@@ -670,8 +675,14 @@ const MPUI = {
       ctx.fillStyle = CFG.C.paper;
       ctx.fillText(value, (rl[0] + rl[2] + rr[0]) / 2, y + 28);
     };
-    stepper('FRAG LIMIT', String(MP.cfg.frag), this.R.fragL, this.R.fragR, 328);
-    stepper('TIME', `${Math.round(MP.cfg.time / 60)} MIN`, this.R.timeL, this.R.timeR, 388);
+    const mapDef = Level.MAPS[MP.cfg.map] || Level.MAPS.plaza;
+    stepper('MAP', mapDef.name, this.R.mapL, this.R.mapR, 302);
+    UI.hudFont(ctx, 15);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(246,226,184,0.55)';
+    ctx.fillText(mapDef.desc, 915, 356);
+    stepper('FRAG LIMIT', String(MP.cfg.frag), this.R.fragL, this.R.fragR, 368);
+    stepper('TIME', `${Math.round(MP.cfg.time / 60)} MIN`, this.R.timeL, this.R.timeR, 414);
 
     if (MP.cfg.mode === 'tdm') {
       const cols = [
@@ -708,7 +719,7 @@ const MPUI = {
       UI.hudFont(ctx, 16);
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(246,226,184,0.45)';
-      ctx.fillText('every fighter for themselves — first to the limit wins', 915, 500);
+      ctx.fillText('every fighter for themselves — first to the limit wins', 915, 530);
     }
     if (!isHost && !holding) {
       UI.hudFont(ctx, 15);
