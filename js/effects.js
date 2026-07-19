@@ -15,7 +15,10 @@ const FX = {
   },
 
   shake(amount) { this.trauma = Math.min(1, this.trauma + amount); },
-  hitstop(seconds) { this.hitstopT = Math.max(this.hitstopT, seconds); },
+  hitstop(seconds) {
+    if (Game.mp) return; // frame-freezes would desync multiplayer
+    this.hitstopT = Math.max(this.hitstopT, seconds);
+  },
   flash(color, t = 0.08) { this.flashColor = color; this.flashT = t; },
 
   spawn(props) {

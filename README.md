@@ -15,6 +15,27 @@ python3 -m http.server 8000
 
 then open <http://localhost:8000>. (Any static file server works: `npx serve`, etc.)
 
+## Multiplayer (LAN)
+
+Up to **8 players** on the same network — **Free-For-All** or **Team Deathmatch**
+(ROJOS vs VERDES, friendly fire off). Still a pure static site: there is no game
+server. Peers connect directly over WebRTC; the join handshake is signaled through
+free public Nostr relays via [Trystero](https://github.com/dmotz/trystero), loaded
+from a CDN at runtime.
+
+1. Everyone opens the same URL (the `http://<host-lan-ip>:8000` of whoever runs the
+   static server, or a deployed copy such as GitHub Pages).
+2. One player hits **MULTIJUGADOR (LAN) → CREAR PARTIDA** and reads out the
+   5-letter room code.
+3. Everyone else joins with **UNIRSE CON CÓDIGO**.
+4. The host picks the mode, frag limit and time limit, then **¡DALE!**
+
+Notes: internet is needed only at join time (signaling + the CDN import) —
+gameplay traffic stays on the LAN at ~1-5 ms. Bullet time, the Rebound and Loco
+Moves are single-player-only (global time manipulation can't be shared); the
+shootdodge keeps its i-frames. Weapon/health pickups spawn at fixed points.
+Hold **Tab** for the scoreboard, **Esc** to quit to the lobby.
+
 ## Controls
 
 | Key | Action |

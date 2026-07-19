@@ -49,6 +49,38 @@ const CFG = {
     ],
   },
 
+  MP: { // LAN multiplayer (see js/net.js, js/mp.js, js/mpui.js)
+    PROTO: 1, APP_ID: 'total-locura-v1',
+    MAX_PLAYERS: 8,
+    TICK: 20,               // player-state broadcasts per second
+    INTERP: 0.10,           // ghosts render this far in the past (s) to absorb jitter
+    EXTRAP_MAX: 0.12,       // max extrapolation when ticks stall (s), then freeze
+    STALE_MS: 3000,         // hide a ghost silent for this long
+    RESPAWN: 3, SPAWN_IFRAMES: 2,
+    FRAG_LIMITS: [5, 10, 20, 30],
+    TIME_LIMITS: [180, 300, 600],
+    PICKUP_EVERY: 11, PICKUP_MAX: 5,
+    PICKUP_TYPES: ['health', 'health', 'smg', 'shotgun'], // weighted pick
+    EXTRA_SPAWNS: [[0.5, 0.68], [0.28, 0.5], [0.72, 0.5]], // world-fraction points beyond Level.gates
+    PICKUP_SPOTS: [[0.5, 0.3], [0.5, 0.7], [0.3, 0.5], [0.7, 0.5], [0.35, 0.26], [0.65, 0.74]],
+    NAME_MAX: 10,
+    // FFA identity triples (jacket/rim/band); slot assigned per player at match start
+    COLORS: [
+      { jacket: '#6e4526', rim: '#f6e2b8', band: '#e33b63' },
+      { jacket: '#2f4a6e', rim: '#8ac6ff', band: '#ffc93c' },
+      { jacket: '#5a2f6e', rim: '#d9a0ff', band: '#22b8a8' },
+      { jacket: '#2f6e4a', rim: '#7ef0a0', band: '#ff5a1f' },
+      { jacket: '#6e2f2f', rim: '#ff8a7a', band: '#ffc93c' },
+      { jacket: '#57606e', rim: '#e8f0ff', band: '#e33b63' },
+      { jacket: '#6e5a2f', rim: '#ffe14d', band: '#1f8a80' },
+      { jacket: '#30343a', rim: '#c9ced4', band: '#ff5a1f' },
+    ],
+    TEAMS: [
+      { key: 0, name: 'ROJOS', jacket: '#7a2f2f', rim: '#ff8a7a', band: '#ff5a1f', c: '#ff5a1f' },
+      { key: 1, name: 'VERDES', jacket: '#2f5a4a', rim: '#7ef0d9', band: '#22b8a8', c: '#22b8a8' },
+    ],
+  },
+
   C: { // palette — sun-bleached border town
     sandA: '#d9a45f', sandB: '#d09a55', sandLine: '#c08a48',
     ink: '#2a1810', paper: '#f6e2b8',

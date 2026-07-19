@@ -4,11 +4,18 @@ const Input = {
   keys: new Set(),
   pressed: new Set(),   // keys that went down this frame — cleared by Game at end of frame
   mouse: { x: CFG.VW / 2, y: CFG.VH / 2, down: false, clicked: false },
+  typed: [],            // per-frame character buffer for canvas text fields ('\b' = backspace)
+  textActive: false,    // a text field is open: buffer typing, mute hotkeys
 
   init(canvas, toDesign) {
     window.addEventListener('keydown', (e) => {
       if (!e.metaKey && !e.ctrlKey && !e.altKey
         && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      // text-field typing: buffered before the e.repeat guard so backspace auto-repeats
+      if (this.textActive && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.key.length === 1) { this.typed.push(e.key); e.preventDefault(); }
+        else if (e.key === 'Backspace') { this.typed.push('\b'); e.preventDefault(); }
+      }
       // Cmd combos swallow their keyups on macOS — never track them as held
       if (e.metaKey) return;
       if (!e.repeat) {
@@ -45,5 +52,5 @@ const Input = {
     return [x, y];
   },
 
-  endFrame() { this.pressed.clear(); this.mouse.clicked = false; },
+  endFrame() { this.pressed.clear(); this.mouse.clicked = false; this.typed.length = 0; },
 };

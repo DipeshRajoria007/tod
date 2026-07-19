@@ -5,6 +5,7 @@ const Game = {
   canvas: null, ctx: null,
   dpr: 1, fit: 1, ox: 0, oy: 0,       // design-space -> backing-store mapping
   state: 'title',
+  mp: false,                          // true while playing a multiplayer match
   world: null,
   time: 0, timescale: 1,
   camX: 0, camY: 0, zoom: 1,
@@ -25,6 +26,8 @@ const Game = {
     ]);
     UI.init();
     Level.build();
+    Net.init();
+    MP.wire();
     try { this.best = parseInt(localStorage.getItem('locura_best') || '0', 10) || 0; } catch (e) { this.best = 0; }
     this.reset();
     this.state = 'title';
@@ -133,6 +136,7 @@ const Game = {
   },
 
   onPlayerDeath() {
+    if (this.mp) { MP.onLocalDeath(); return; } // no rebound in MP; world keeps running
     if (Rewind.canRebound()) { Rewind.start(); return; }
     this.state = 'dying';
     this.dyingT = 1.5;
@@ -167,6 +171,7 @@ const Game = {
   },
 
   handleGlobalKeys() {
+    if (Input.textActive) return; // typing in a canvas text field: hotkeys off
     if (Input.pressed.has('KeyM')) AudioSys.toggleMute();
     if (Input.pressed.has('KeyP') || Input.pressed.has('Escape')) {
       if (this.state === 'playing') this.state = 'paused';
@@ -187,14 +192,38 @@ const Game = {
       case 'title': {
         this.timescale = 1;
         FX.update(rawDt);
-        if (Input.mouse.clicked || Input.pressed.has('Enter')) {
+        if (MPUI.click(MPUI.R.titleSolo) || Input.pressed.has('Enter')) {
           this.reset();
           this.state = 'playing';
           Input.mouse.down = false; // the starting click must not fire the gun
           AudioSys.unlock();
           AudioSys.startMusic();
           AudioSys.sfx('click');
+        } else if (MPUI.click(MPUI.R.titleMp)) {
+          Input.mouse.down = false;
+          AudioSys.unlock();
+          if (MPUI.netReady()) { AudioSys.sfx('click'); MPUI.enterMp(); }
+          else AudioSys.sfx('dryfire');
         }
+        break;
+      }
+      case 'mpName': case 'mpMenu': case 'mpJoin': case 'mpLobby': {
+        this.timescale = 1;
+        FX.update(rawDt);
+        MPUI.update(rawDt);
+        break;
+      }
+      case 'mpCountdown': case 'mpPlaying': case 'mpScoreEnd': {
+        this.timescale = 1;
+        if (this.state === 'mpPlaying' && this.mp && MP.respawnT <= 0 && !MPUI.modalOpen) {
+          Ent.updatePlayer(rawDt, rawDt);
+        }
+        Ent.updateBullets(rawDt, rawDt);
+        if (this.state !== 'mpScoreEnd') Ent.updatePickups(rawDt, rawDt);
+        FX.update(rawDt);
+        if (this.mp) MP.update(rawDt);
+        MPUI.update(rawDt);
+        this.updateCamera(rawDt);
         break;
       }
       case 'paused':
@@ -323,9 +352,17 @@ const Game = {
       if (!e.alive) continue;
       drawables.push({ y: e.y + e.r, draw: () => Ent.drawEnemy(ctx, e) });
     }
-    if (this.state !== 'gameover' && this.state !== 'dying') {
+    if (this.state !== 'gameover' && this.state !== 'dying' && !(this.mp && MP.respawnT > 0)) {
       const p = this.world.player;
-      drawables.push({ y: p.y + p.r, draw: () => Ent.drawPlayer(ctx) });
+      const style = this.mp ? MP.localStyle() : null;
+      drawables.push({ y: p.y + p.r, draw: () => Ent.drawPlayer(ctx, p, style) });
+    }
+    if (this.mp) {
+      for (const id in MP.ghosts) {
+        const g = MP.ghosts[id];
+        if (g.dead || g.stale || !g.hasState) continue;
+        drawables.push({ y: g.y + g.r, draw: () => { Ent.drawPlayer(ctx, g, g.style); MP.drawNameplate(ctx, g); } });
+      }
     }
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
@@ -343,8 +380,17 @@ const Game = {
     if (this.state === 'paused') UI.drawPause(ctx);
     if (this.state === 'gameover') UI.drawGameOver(ctx);
     if (this.state === 'rewinding') UI.drawRewindOverlay(ctx);
+    if (this.state === 'mpName') UI.drawMpName(ctx);
+    if (this.state === 'mpMenu') UI.drawMpMenu(ctx);
+    if (this.state === 'mpJoin') UI.drawMpJoin(ctx);
+    if (this.state === 'mpLobby') UI.drawLobby(ctx);
+    if (this.state === 'mpPlaying' || this.state === 'mpCountdown') UI.drawMpHUD(ctx);
+    if (this.state === 'mpCountdown') UI.drawMpCountdown(ctx);
+    if (this.state === 'mpScoreEnd') UI.drawMpMatchEnd(ctx);
     UI.drawGrade(ctx);
-    if (this.state === 'playing' || this.state === 'title' || this.state === 'gameover' || this.state === 'paused') {
+    if (this.state.startsWith('mp')) MPUI.drawOverlays(ctx);
+    if (this.state === 'playing' || this.state === 'title' || this.state === 'gameover' || this.state === 'paused'
+      || this.state.startsWith('mp')) {
       UI.drawCrosshair(ctx);
     }
     ctx.restore();

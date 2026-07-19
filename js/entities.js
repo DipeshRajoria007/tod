@@ -39,7 +39,7 @@ const Ent = {
       }
     }
     if (p.locoActive === 'golden' && p.ammo.golden <= 0) p.locoActive = null;
-    if (Input.pressed.has('KeyQ') && p.loco && !p.locoActive) this.triggerLoco();
+    if (!Game.mp && Input.pressed.has('KeyQ') && p.loco && !p.locoActive) this.triggerLoco();
 
     // --- shootdodge dive ---
     if (Input.pressed.has('Space') && !p.dive.active && p.dive.cd <= 0 && p.locoActive !== 'tornado') {
@@ -78,13 +78,15 @@ const Ent = {
     // --- bullet time (hold shift) ---
     // hysteresis: once the meter empties, BT locks off until it recovers to 15,
     // otherwise drain/regen oscillate per-frame and grant unlimited slow-mo
-    const shiftHeld = Input.keys.has('ShiftLeft') || Input.keys.has('ShiftRight');
-    if (p.meter <= 0) p.btLocked = true;
-    else if (p.meter >= 15) p.btLocked = false;
-    const holdBT = shiftHeld && !p.btLocked && p.meter > 0;
-    p.wantsBT = holdBT;
-    if (holdBT) p.meter = Math.max(0, p.meter - P.meterDrain * rawDt);
-    else p.meter = Math.min(P.meterMax, p.meter + P.meterRegen * rawDt);
+    if (!Game.mp) { // time manipulation can't be shared across a LAN match
+      const shiftHeld = Input.keys.has('ShiftLeft') || Input.keys.has('ShiftRight');
+      if (p.meter <= 0) p.btLocked = true;
+      else if (p.meter >= 15) p.btLocked = false;
+      const holdBT = shiftHeld && !p.btLocked && p.meter > 0;
+      p.wantsBT = holdBT;
+      if (holdBT) p.meter = Math.max(0, p.meter - P.meterDrain * rawDt);
+      else p.meter = Math.min(P.meterMax, p.meter + P.meterRegen * rawDt);
+    } else p.wantsBT = false;
 
     // --- tornado aura ---
     if (p.locoActive === 'tornado') {
@@ -143,15 +145,19 @@ const Ent = {
     const tags = { dive: p.dive.active, bt: inBT, gold: wkey === 'golden' };
     const tipX = p.x + Math.cos(p.aim) * (p.r + 9);
     const tipY = p.y + Math.sin(p.aim) * (p.r + 9);
-    for (let i = 0; i < w.pellets; i++) {
-      const a = p.aim + U.rand(-w.spread, w.spread);
+    // resolve pellet angles first so MP can replicate the exact spread
+    const angles = [];
+    for (let i = 0; i < w.pellets; i++) angles.push(p.aim + U.rand(-w.spread, w.spread));
+    for (const a of angles) {
       this.spawnBullet({
         x: tipX, y: tipY,
         vx: Math.cos(a) * w.spd, vy: Math.sin(a) * w.spd,
         dmg: w.dmg, from: 'p', color: w.tracer, tags,
         pierce: wkey === 'golden' ? 3 : 0,
+        own: Game.mp ? Net.selfId : null, team: Game.mp ? MP.myTeam() : -1,
       });
     }
+    if (Game.mp) MP.emitShot(tipX, tipY, wkey, angles);
     p.recoil = Math.min(8, p.recoil + w.kick);
     FX.muzzle(tipX, tipY, p.aim, w.pellets > 1);
     FX.shell(p.x, p.y, p.aim);
@@ -212,15 +218,20 @@ const Ent = {
     }
   },
 
-  damagePlayer(dmg, fx, fy, kind = 'hit') {
+  damagePlayer(dmg, fx, fy, kind = 'hit', attackerId = null) {
     const p = Game.world.player;
     if (p.iframes > 0 || (p.dive.active && p.dive.t < CFG.PLAYER.diveIframes)) return;
-    if (Game.state !== 'playing') return;
+    if (Game.state !== 'playing' && Game.state !== 'mpPlaying') return;
+    if (Game.mp && MP.phase !== 'playing') return; // countdown / podium grace
     p.hp -= dmg;
     p.hurtT = 0.25;
     // short mercy window for bullets so multi-pellet volleys still threaten;
     // longer one for melee/blasts
     p.iframes = Math.max(p.iframes, kind === 'bullet' ? 0.15 : 0.35);
+    if (Game.mp) { // victim-authoritative: tell everyone what just happened to me
+      MP.lastAttacker = attackerId;
+      Net.send('hit', { d: dmg, h: Math.max(0, Math.round(p.hp)), k: attackerId });
+    }
     FX.blood(p.x, p.y, U.angTo(fx, fy, p.x, p.y), 6);
     FX.shake(0.35);
     FX.flash('rgba(200,30,20,0.22)', 0.12);
@@ -442,8 +453,8 @@ const Ent = {
   },
 
   // ============================== BULLETS ==============================
-  spawnBullet({ x, y, vx, vy, dmg, from, color, tags = {}, pierce = 0, life = 1.4 }) {
-    Game.world.bullets.push({ x, y, vx, vy, dmg, from, color, tags, pierce, life, hit: null });
+  spawnBullet({ x, y, vx, vy, dmg, from, color, tags = {}, pierce = 0, life = 1.4, own = null, team = -1 }) {
+    Game.world.bullets.push({ x, y, vx, vy, dmg, from, color, tags, pierce, life, hit: null, own, team });
   },
 
   updateBullets(dt, pdt) {
@@ -470,14 +481,22 @@ const Ent = {
   bulletHit(b) {
     // world bounds
     if (b.x < 0 || b.y < 0 || b.x > Level.W || b.y > Level.H) return true;
+    const remote = b.from === 'r'; // replicated bullet owned by another peer
     // obstacles
     const o = Level.solidAt(b.x, b.y);
     if (o) {
-      if (o.kind === 'barrel') { this.igniteBarrel(o, b.tags); return true; }
+      if (o.kind === 'barrel') {
+        // MP: only the bullet's owner detonates; everyone else hears it via 'obst'
+        if (remote) return true;
+        this.igniteBarrel(o, { ...b.tags, own: b.own });
+        return true;
+      }
       if (o.kind === 'crate') {
-        o.hp -= b.dmg;
         FX.splinters(b.x, b.y);
+        if (remote) return true; // cosmetic; the owner syncs the crate's real hp
+        o.hp -= b.dmg;
         if (o.hp <= 0) this.breakCrate(o);
+        else MP.emitObst(o);
         return true;
       }
       if (o.kind === 'cactus') {
@@ -499,6 +518,44 @@ const Ent = {
           return true;
         }
       }
+      if (Game.mp) {
+        // my bullet over a ghost: cosmetic only — the victim's client decides
+        // the real damage and broadcasts it back
+        for (const id in MP.ghosts) {
+          const g = MP.ghosts[id];
+          if (g.dead || !g.hasState || g.stale || g === b.hit) continue;
+          if (MP.cfg.mode === 'tdm' && b.team >= 0 && g.team === b.team) continue;
+          const rr = g.r + 4;
+          if (U.dist2(b.x, b.y, g.x, g.y) < rr * rr) {
+            FX.blood(g.x, g.y, Math.atan2(b.vy, b.vx), 4);
+            if (b.pierce > 0) { b.pierce--; b.hit = g; return false; }
+            return true;
+          }
+        }
+      }
+    } else if (remote) {
+      // other ghosts: cosmetic pass so everyone's tracers end in the same place
+      for (const id in MP.ghosts) {
+        if (id === b.own) continue;
+        const g = MP.ghosts[id];
+        if (g.dead || !g.hasState || g.stale || g === b.hit) continue;
+        if (MP.cfg.mode === 'tdm' && b.team >= 0 && g.team === b.team) continue;
+        const rr = g.r + 4;
+        if (U.dist2(b.x, b.y, g.x, g.y) < rr * rr) {
+          FX.blood(g.x, g.y, Math.atan2(b.vy, b.vx), 4);
+          if (b.pierce > 0) { b.pierce--; b.hit = g; return false; }
+          return true;
+        }
+      }
+      // me — the only entity this client is allowed to damage
+      if (MP.respawnT <= 0 && !MP.isFriendly(b.own)) {
+        const p = Game.world.player;
+        const rr = p.r + 4;
+        if (U.dist2(b.x, b.y, p.x, p.y) < rr * rr) {
+          this.damagePlayer(b.dmg, b.x - b.vx, b.y - b.vy, 'bullet', b.own);
+          return true;
+        }
+      }
     } else {
       const p = Game.world.player;
       const rr = p.r + 4;
@@ -514,6 +571,7 @@ const Ent = {
   igniteBarrel(o, tags = {}) {
     if (!o.alive) return;
     o.alive = false;
+    MP.emitObst(o, true); // no-op outside MP; receivers run a chainless remoteBoom
     this.explode(o.x, o.y, 115, 95, { scorch: true, explosion: true, ...tags });
   },
 
@@ -521,6 +579,7 @@ const Ent = {
     o.alive = false;
     FX.splinters(o.x + o.w / 2, o.y + o.h / 2);
     FX.dust(o.x + o.w / 2, o.y + o.h / 2, 5);
+    if (Game.mp) { MP.emitObst(o); return; } // no random loot in MP (would desync)
     if (U.chance(0.22)) this.dropLoot(o.x + o.w / 2, o.y + o.h / 2, true);
   },
 
@@ -540,18 +599,21 @@ const Ent = {
         this.damageEnemy(e, dmg * fall, U.angTo(x, y, e.x, e.y), { explosion: true, pinata: opts.pinata });
       }
     }
-    // player
+    // player (in MP this is a locally-owned blast — credit the owner, even if that's me)
     const p = Game.world.player;
     const dp = U.dist(x, y, p.x, p.y);
-    if (dp < r + p.r) this.damagePlayer(Math.round(dmg * 0.5 * (1 - U.clamp((dp - 30) / r, 0, 0.7))), x, y);
-    // chain: nearby barrels + crates
-    for (const o of Level.obstacles) {
-      if (!o.alive || !o.destructible) continue;
-      if (o.kind === 'barrel' && U.dist(x, y, o.x, o.y) < r + o.r) {
-        Game.world.fuses.push({ o, t: 0.14 + Math.random() * 0.1 });
-      } else if (o.kind === 'crate') {
-        const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
-        if (U.dist(x, y, cx, cy) < r) this.breakCrate(o);
+    if (dp < r + p.r) this.damagePlayer(Math.round(dmg * 0.5 * (1 - U.clamp((dp - 30) / r, 0, 0.7))), x, y, 'blast', opts.own || null);
+    // chain: nearby barrels + crates — in MP only the owner runs the chain and
+    // broadcasts each link; receivers get every barrel as its own obst event
+    if (!Game.mp || opts.own === Net.selfId) {
+      for (const o of Level.obstacles) {
+        if (!o.alive || !o.destructible) continue;
+        if (o.kind === 'barrel' && U.dist(x, y, o.x, o.y) < r + o.r) {
+          Game.world.fuses.push({ o, t: 0.14 + Math.random() * 0.1, own: opts.own });
+        } else if (o.kind === 'crate') {
+          const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+          if (U.dist(x, y, cx, cy) < r) this.breakCrate(o);
+        }
       }
     }
   },
@@ -561,7 +623,7 @@ const Ent = {
     for (let i = fuses.length - 1; i >= 0; i--) {
       const f = fuses[i];
       f.t -= dt;
-      if (f.t <= 0) { fuses.splice(i, 1); this.igniteBarrel(f.o); }
+      if (f.t <= 0) { fuses.splice(i, 1); this.igniteBarrel(f.o, { own: f.own }); }
     }
   },
 
@@ -593,13 +655,17 @@ const Ent = {
       pk.life -= dt;
       if (pk.life <= 0) { list.splice(i, 1); continue; }
       const d = U.dist(pk.x, pk.y, p.x, p.y);
-      if (d < 110) { // magnet on real time so bullet time can't outrun it
+      if (d < 110 && !Game.mp) { // magnet on real time so bullet time can't outrun it
         pk.x = U.damp(pk.x, p.x, 8, rawDt);
         pk.y = U.damp(pk.y, p.y, 8, rawDt);
       }
       if (d < p.r + 14) {
-        list.splice(i, 1);
-        this.collectPickup(pk);
+        if (Game.mp) { // the host arbitrates who wins a contested pickup
+          if (MP.respawnT <= 0) MP.tryClaim(pk);
+        } else {
+          list.splice(i, 1);
+          this.collectPickup(pk);
+        }
       }
     }
   },
@@ -647,9 +713,13 @@ const Ent = {
     ctx.fill();
   },
 
-  drawPlayer(ctx) {
-    const p = Game.world.player;
+  // also renders MP ghosts: p is any player-shaped object, style recolors the
+  // three identity cues (jacket / readability rim / bandana)
+  drawPlayer(ctx, p = Game.world.player, style = null) {
     const t = Game.time;
+    const jacket = style ? style.jacket : '#6e4526';
+    const rim = style ? style.rim : CFG.C.paper;
+    const band = style ? style.band : CFG.C.pink;
     this.drawShadow(ctx, p.x, p.y, p.r + (p.dive.active ? 4 : 0));
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -685,15 +755,15 @@ const Ent = {
       ctx.beginPath(); ctx.ellipse(-3 - sw * 0.3, 5, 4, 3, 0, 0, TAU); ctx.fill();
     }
     // torso: leather jacket + shirt, with a light rim no enemy has (readability)
-    ctx.fillStyle = '#6e4526';
+    ctx.fillStyle = jacket;
     ctx.beginPath(); ctx.ellipse(0, 0, 11, 9, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = CFG.C.paper;
+    ctx.strokeStyle = rim;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = '#e8d9b8';
     ctx.beginPath(); ctx.ellipse(2, 0, 6, 4.5, 0, 0, TAU); ctx.fill();
     // arms + guns
-    ctx.strokeStyle = '#6e4526';
+    ctx.strokeStyle = jacket;
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
     const gunCol = gold ? CFG.C.gold : '#2c2c34';
@@ -719,7 +789,7 @@ const Ent = {
     ctx.beginPath(); ctx.arc(3, 0, 5.5, 0, TAU); ctx.fill();
     ctx.fillStyle = '#241611';
     ctx.beginPath(); ctx.arc(1.6, 0, 5, Math.PI * 0.55, Math.PI * 1.45); ctx.fill();
-    ctx.strokeStyle = CFG.C.pink;
+    ctx.strokeStyle = band;
     ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(3, 0, 5.5, Math.PI * 0.65, Math.PI * 1.35); ctx.stroke();
 
@@ -869,7 +939,7 @@ const Ent = {
 
   drawBullet(ctx, b) {
     const a = Math.atan2(b.vy, b.vx);
-    const len = b.from === 'p' ? 14 : 9;
+    const len = b.from === 'e' ? 9 : 14; // player + remote-player bullets get long tracers
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.rotate(a);
@@ -878,7 +948,7 @@ const Ent = {
     ctx.fillStyle = b.color;
     ctx.beginPath(); ctx.ellipse(-len * 0.3, 0, len, 4.5, 0, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1;
-    if (b.from === 'e') { // ink outline so enemy fire reads on sand
+    if (b.from !== 'p') { // ink outline so incoming fire reads on sand
       ctx.strokeStyle = 'rgba(25,12,5,0.8)';
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.ellipse(-len * 0.3, 0, len, 4.5, 0, 0, TAU); ctx.stroke();

@@ -9,6 +9,13 @@ const U = {
   dist(x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1; return Math.sqrt(dx * dx + dy * dy); },
   dist2(x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1; return dx * dx + dy * dy; },
   angTo(x1, y1, x2, y2) { return Math.atan2(y2 - y1, x2 - x1); },
+  // shortest-arc angle interpolation (ghost aim smoothing)
+  angLerp(a, b, t) {
+    let d = (b - a) % TAU;
+    if (d > Math.PI) d -= TAU;
+    if (d < -Math.PI) d += TAU;
+    return a + d * t;
+  },
   rand(a, b) { return a + Math.random() * (b - a); },
   randi(a, b) { return Math.floor(U.rand(a, b + 1)); },
   pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; },

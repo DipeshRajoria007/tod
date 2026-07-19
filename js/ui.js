@@ -89,31 +89,7 @@ const UI = {
     ctx.restore();
 
     // ---- bottom-left: weapon ----
-    const wkey = Ent.currentWeapon(p);
-    const w = CFG.WEAPONS[wkey];
-    ctx.save();
-    ctx.translate(24, CFG.VH - 30);
-    this.hudFont(ctx, 26);
-    ctx.textAlign = 'left';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(25,12,5,0.85)';
-    const ammoTxt = (wkey === 'pistols' || wkey === 'mariachi') ? '∞'
-      : String(p.ammo[wkey] ?? 0);
-    ctx.strokeText(w.name, 0, 0);
-    ctx.fillStyle = wkey === 'golden' || wkey === 'mariachi' ? CFG.C.gold : CFG.C.paper;
-    ctx.fillText(w.name, 0, 0);
-    this.hudFont(ctx, 21);
-    ctx.strokeText(`BALAS ${ammoTxt}`, 0, 24);
-    ctx.fillStyle = '#ffd9a0';
-    ctx.fillText(`BALAS ${ammoTxt}`, 0, 24);
-    if (p.locoActive && CFG.LOCO[p.locoActive].dur > 0) {
-      const k = p.locoT / CFG.LOCO[p.locoActive].dur;
-      ctx.fillStyle = 'rgba(25,12,5,0.6)';
-      ctx.fillRect(0, 10, 150, 5);
-      ctx.fillStyle = CFG.C.gold;
-      ctx.fillRect(0, 10, 150 * k, 5);
-    }
-    ctx.restore();
+    this.drawWeaponPanel(ctx, p);
 
     // ---- bottom-right: loco slot + rebounds ----
     ctx.save();
@@ -196,6 +172,34 @@ const UI = {
     ctx.fillText(`OLA ${Waves.n || 1}`, 24, 84);
   },
 
+  drawWeaponPanel(ctx, p) { // bottom-left weapon + ammo (shared with the MP HUD)
+    const wkey = Ent.currentWeapon(p);
+    const w = CFG.WEAPONS[wkey];
+    ctx.save();
+    ctx.translate(24, CFG.VH - 30);
+    this.hudFont(ctx, 26);
+    ctx.textAlign = 'left';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(25,12,5,0.85)';
+    const ammoTxt = (wkey === 'pistols' || wkey === 'mariachi') ? '∞'
+      : String(p.ammo[wkey] ?? 0);
+    ctx.strokeText(w.name, 0, 0);
+    ctx.fillStyle = wkey === 'golden' || wkey === 'mariachi' ? CFG.C.gold : CFG.C.paper;
+    ctx.fillText(w.name, 0, 0);
+    this.hudFont(ctx, 21);
+    ctx.strokeText(`BALAS ${ammoTxt}`, 0, 24);
+    ctx.fillStyle = '#ffd9a0';
+    ctx.fillText(`BALAS ${ammoTxt}`, 0, 24);
+    if (p.locoActive && CFG.LOCO[p.locoActive].dur > 0) {
+      const k = p.locoT / CFG.LOCO[p.locoActive].dur;
+      ctx.fillStyle = 'rgba(25,12,5,0.6)';
+      ctx.fillRect(0, 10, 150, 5);
+      ctx.fillStyle = CFG.C.gold;
+      ctx.fillRect(0, 10, 150 * k, 5);
+    }
+    ctx.restore();
+  },
+
   bar(ctx, x, y, w, h, k, color, label = null) {
     ctx.save();
     ctx.translate(x, y);
@@ -258,10 +262,17 @@ const UI = {
     const m = Input.mouse;
     const p = Game.world.player;
     const spread = 7 + p.recoil * 2.2;
-    // red when hovering an enemy
+    // red when hovering an enemy (or a hostile ghost in MP)
     let hot = false;
     for (const e of Game.world.enemies) {
       if (e.alive && U.dist2(Game.mouseWorld.x, Game.mouseWorld.y, e.x, e.y) < (e.r + 8) * (e.r + 8)) { hot = true; break; }
+    }
+    if (!hot && Game.mp) {
+      for (const id in MP.ghosts) {
+        const g = MP.ghosts[id];
+        if (g.dead || !g.hasState || g.stale || MP.isFriendly(id)) continue;
+        if (U.dist2(Game.mouseWorld.x, Game.mouseWorld.y, g.x, g.y) < (g.r + 8) * (g.r + 8)) { hot = true; break; }
+      }
     }
     ctx.save();
     ctx.translate(m.x, m.y);
@@ -380,15 +391,20 @@ const UI = {
     ctx.restore();
 
     if (Game.best > 0) {
-      this.hudFont(ctx, 22);
+      this.hudFont(ctx, 20);
       ctx.textAlign = 'center';
       ctx.fillStyle = CFG.C.gold;
-      ctx.fillText(`MEJOR PUNTAJE: ${Game.best}`, CFG.VW / 2, 585);
+      ctx.fillText(`MEJOR PUNTAJE: ${Game.best}`, CFG.VW / 2, 572);
     }
-    const pulse = 0.6 + Math.abs(Math.sin(Game.time * 2.4)) * 0.4;
-    ctx.globalAlpha = pulse;
-    this.poster(ctx, 'CLIC PARA EMPEZAR', CFG.VW / 2, 645, 40, { fill: '#fff', rot: 0 });
-    ctx.globalAlpha = 1;
+    MPUI.button(ctx, MPUI.R.titleSolo, 'UN JUGADOR', { size: 30 });
+    MPUI.button(ctx, MPUI.R.titleMp, 'MULTIJUGADOR (LAN)', { size: 30, enabled: MPUI.netReady() });
+    if (!MPUI.netReady()) {
+      this.hudFont(ctx, 15);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(246,226,184,0.55)';
+      ctx.fillText(Net.status === 'loading' ? 'cargando la red…' : 'sin internet — multijugador no disponible',
+        CFG.VW / 2, 716);
+    }
   },
 
   drawPause(ctx) {
@@ -474,7 +490,7 @@ const UI = {
     }
     // low HP heartbeat vignette
     const p = Game.world.player;
-    if (Game.state === 'playing' && p.hp < 32) {
+    if ((Game.state === 'playing' || Game.state === 'mpPlaying') && p.hp < 32) {
       const k = (0.5 + Math.sin(Game.time * 5) * 0.5) * (1 - p.hp / 32);
       const grad = ctx.createRadialGradient(CFG.VW / 2, CFG.VH / 2, CFG.VH * 0.35, CFG.VW / 2, CFG.VH / 2, CFG.VH * 0.75);
       grad.addColorStop(0, 'rgba(120,10,5,0)');
