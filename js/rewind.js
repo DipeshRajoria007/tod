@@ -96,7 +96,7 @@ const Rewind = {
     p.btLocked = false;
     this.clear();
     FX.reset();
-    FX.floater(p.x, p.y - 40, '¡REBOTE!', { color: CFG.C.teal, scale: 1.8, life: 1.4 });
+    FX.floater(p.x, p.y - 40, 'REBOUND!', { color: CFG.C.teal, scale: 1.8, life: 1.4 });
     FX.flash('rgba(34,184,168,0.25)', 0.3);
     Game.state = 'playing';
   },

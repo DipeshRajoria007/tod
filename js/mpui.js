@@ -4,7 +4,7 @@
 // countdown, match end, banners and the quit-confirm modal. State/data comes
 // from window.MP / window.Net; this file never touches the netcode itself.
 const MPUI = {
-  name: 'VATO',
+  name: 'PLAYER',
   nameBackTo: 'title',
   join: { phase: 'entry', code: '', t: 0 },
   confirm: { open: false },
@@ -120,7 +120,7 @@ const MPUI = {
         ctx.fillText(this.value + caret, 0, 2);
       } else {
         ctx.fillStyle = 'rgba(42,24,16,0.4)';
-        ctx.fillText('ESCRIBE TU NOMBRE' + caret, 0, 2);
+        ctx.fillText('TYPE YOUR NAME' + caret, 0, 2);
       }
       ctx.restore();
     },
@@ -204,10 +204,10 @@ const MPUI = {
   drainEvents() {
     while (MP.events.length) {
       const e = MP.events.shift();
-      if (e.type === 'youAreHost') this.banner('¡AHORA ERES EL ANFITRIÓN!', CFG.C.gold);
-      else if (e.type === 'hostChange') this.banner(`${e.name} ES EL NUEVO ANFITRIÓN`, CFG.C.gold);
-      else if (e.type === 'peerJoin') this.banner(`${e.name} ENTRÓ AL VESTIDOR`, CFG.C.teal);
-      else if (e.type === 'peerLeave') this.banner(`${e.name} SE FUE`, '#c0c0c0');
+      if (e.type === 'youAreHost') this.banner('YOU ARE THE HOST NOW!', CFG.C.gold);
+      else if (e.type === 'hostChange') this.banner(`${e.name} IS THE NEW HOST`, CFG.C.gold);
+      else if (e.type === 'peerJoin') this.banner(`${e.name} JOINED THE LOBBY`, CFG.C.teal);
+      else if (e.type === 'peerLeave') this.banner(`${e.name} LEFT`, '#c0c0c0');
     }
   },
 
@@ -280,7 +280,7 @@ const MPUI = {
         return;
       }
       if (j.t > 10) { MP.leaveRoom(); j.phase = 'error'; AudioSys.sfx('dryfire'); return; }
-      if (Input.pressed.has('Escape')) { MP.leaveRoom(); Game.state = 'mpMenu'; }
+      if (Input.pressed.has('Escape') || this.click(this.R.joinBack)) { MP.leaveRoom(); Game.state = 'mpMenu'; }
     } else { // error
       if (this.click(this.R.joinRetry)) {
         if (MP.join(j.code, this.name)) { j.phase = 'connecting'; j.t = 0; AudioSys.sfx('click'); }
@@ -308,10 +308,10 @@ const MPUI = {
 
   startBlockReason() {
     const act = MP.roster().filter((r) => !r.spec);
-    if (act.length < 2) return 'faltan luchadores — comparte el código';
+    if (act.length < 2) return 'need more fighters — share the code';
     if (MP.cfg.mode === 'tdm') {
       const a = act.filter((r) => r.team === 0).length;
-      if (a === 0 || a === act.length) return 'un equipo está vacío';
+      if (a === 0 || a === act.length) return 'one team is empty';
     }
     return null;
   },
@@ -419,73 +419,73 @@ const MPUI = {
     if (this.confirm.open && (Game.state === 'mpPlaying' || Game.state === 'mpCountdown')) {
       ctx.fillStyle = 'rgba(24,10,4,0.7)';
       ctx.fillRect(0, 0, CFG.VW, CFG.VH);
-      UI.poster(ctx, '¿ABANDONAR LA PELEA?', CFG.VW / 2, 330, 48, { fill: CFG.C.paper });
+      UI.poster(ctx, 'LEAVE THE FIGHT?', CFG.VW / 2, 330, 48, { fill: CFG.C.paper });
       UI.hudFont(ctx, 18);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffd9a0';
-      ctx.fillText('la partida sigue sin ti', CFG.VW / 2, 372);
-      this.button(ctx, this.R.confirmYes, 'SÍ, SALIR', { size: 26 });
-      this.button(ctx, this.R.confirmNo, 'SEGUIR', { size: 26 });
+      ctx.fillText('the match goes on without you', CFG.VW / 2, 372);
+      this.button(ctx, this.R.confirmYes, 'YES, LEAVE', { size: 26 });
+      this.button(ctx, this.R.confirmNo, 'KEEP PLAYING', { size: 26 });
     }
   },
 
   // ============================== DRAW: SCREENS ==============================
   drawMpName(ctx) {
     this.backdrop(ctx);
-    UI.poster(ctx, 'TU NOMBRE', CFG.VW / 2, 180, 72);
+    UI.poster(ctx, 'YOUR NAME', CFG.VW / 2, 180, 72);
     UI.hudFont(ctx, 22);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd9a0';
-    ctx.fillText('así te verán en el vestidor', CFG.VW / 2, 226);
+    ctx.fillText("how you'll appear in the lobby", CFG.VW / 2, 226);
     this.field.drawName(ctx, CFG.VW / 2, 330);
-    this.button(ctx, this.R.nameOk, 'CONTINUAR', { size: 28, enabled: !!this.field.value.trim() });
-    this.button(ctx, this.R.nameBack, 'VOLVER', { size: 24 });
+    this.button(ctx, this.R.nameOk, 'CONTINUE', { size: 28, enabled: !!this.field.value.trim() });
+    this.button(ctx, this.R.nameBack, 'BACK', { size: 24 });
   },
 
   drawMpMenu(ctx) {
     this.backdrop(ctx);
-    UI.poster(ctx, 'MULTIJUGADOR', CFG.VW / 2, 170, 76);
+    UI.poster(ctx, 'MULTIPLAYER', CFG.VW / 2, 170, 76);
     UI.hudFont(ctx, 20);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd9a0';
-    ctx.fillText('misma red, cero servidores — comparte un código de 5 letras', CFG.VW / 2, 218);
-    this.button(ctx, this.R.menuCreate, 'CREAR PARTIDA', { size: 34 });
-    this.button(ctx, this.R.menuJoin, 'UNIRSE CON CÓDIGO', { size: 34 });
+    ctx.fillText('same network, zero servers — share a 5-letter code', CFG.VW / 2, 218);
+    this.button(ctx, this.R.menuCreate, 'CREATE MATCH', { size: 34 });
+    this.button(ctx, this.R.menuJoin, 'JOIN WITH CODE', { size: 34 });
     UI.hudFont(ctx, 20);
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(246,226,184,0.75)';
-    ctx.fillText(`LUCHADOR: ${this.name} — clic para editar`, CFG.VW / 2, this.R.menuEdit[1] + 26);
-    this.button(ctx, this.R.menuBack, 'VOLVER', { size: 24 });
+    ctx.fillText(`FIGHTER: ${this.name} — click to edit`, CFG.VW / 2, this.R.menuEdit[1] + 26);
+    this.button(ctx, this.R.menuBack, 'BACK', { size: 24 });
   },
 
   drawMpJoin(ctx) {
     this.backdrop(ctx);
     const j = this.join;
     if (j.phase === 'error') {
-      UI.poster(ctx, 'NADIE RESPONDIÓ', CFG.VW / 2, 220, 60, { fill: '#ff5a3c' });
+      UI.poster(ctx, 'NOBODY ANSWERED', CFG.VW / 2, 220, 60, { fill: '#ff5a3c' });
       UI.hudFont(ctx, 22);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffd9a0';
-      ctx.fillText('¿código equivocado? ¿misma red? ¿hay internet?', CFG.VW / 2, 280);
+      ctx.fillText('wrong code? same network? internet up?', CFG.VW / 2, 280);
       this.field.drawCode.call({ value: j.code }, ctx, CFG.VW / 2, 350);
-      this.button(ctx, this.R.joinRetry, 'REINTENTAR', { size: 26 });
-      this.button(ctx, this.R.joinOther, 'OTRO CÓDIGO', { size: 26 });
+      this.button(ctx, this.R.joinRetry, 'RETRY', { size: 26 });
+      this.button(ctx, this.R.joinOther, 'ANOTHER CODE', { size: 26 });
     } else {
-      UI.poster(ctx, 'CÓDIGO', CFG.VW / 2, 190, 72);
+      UI.poster(ctx, 'CODE', CFG.VW / 2, 190, 72);
       UI.hudFont(ctx, 22);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffd9a0';
-      ctx.fillText('pídele el código de 5 letras al anfitrión', CFG.VW / 2, 238);
+      ctx.fillText('ask the host for the 5-letter code', CFG.VW / 2, 238);
       this.field.drawCode(ctx, CFG.VW / 2, 330);
       if (j.phase === 'connecting') {
         const dots = '.'.repeat(1 + ((Game.time * 2) | 0) % 3);
         UI.hudFont(ctx, 26);
         ctx.textAlign = 'center';
         ctx.fillStyle = CFG.C.gold;
-        ctx.fillText(`conectando${dots}`, CFG.VW / 2, 440);
+        ctx.fillText(`connecting${dots}`, CFG.VW / 2, 440);
       }
     }
-    this.button(ctx, this.R.joinBack, 'VOLVER', { size: 24 });
+    this.button(ctx, this.R.joinBack, 'BACK', { size: 24 });
   },
 
   drawLobby(ctx) {
@@ -496,15 +496,15 @@ const MPUI = {
     UI.hudFont(ctx, 18);
     ctx.textAlign = 'center';
     ctx.fillStyle = this.copiedT > 0 ? CFG.C.teal : 'rgba(246,226,184,0.7)';
-    ctx.fillText(this.copiedT > 0 ? '¡copiado!' : 'COMPARTE ESTE CÓDIGO — clic para copiar', CFG.VW / 2, 166);
+    ctx.fillText(this.copiedT > 0 ? 'copied!' : 'SHARE THIS CODE — click to copy', CFG.VW / 2, 166);
 
     this.drawRoster(ctx);
     this.drawSettings(ctx, holding);
 
     // bottom bar
-    this.button(ctx, this.R.lobbyLeave, 'SALIR', { size: 26 });
+    this.button(ctx, this.R.lobbyLeave, 'LEAVE', { size: 26 });
     if (!holding && MP.isHost()) {
-      this.button(ctx, this.R.lobbyStart, '¡DALE!', { size: 40, enabled: this.canStart(), fill: CFG.C.gold });
+      this.button(ctx, this.R.lobbyStart, 'GO!', { size: 40, enabled: this.canStart(), fill: CFG.C.gold });
       const reason = this.startBlockReason();
       if (reason) {
         UI.hudFont(ctx, 16);
@@ -518,7 +518,7 @@ const MPUI = {
       UI.hudFont(ctx, 24);
       ctx.textAlign = 'center';
       ctx.fillStyle = CFG.C.paper;
-      ctx.fillText('esperando al anfitrión…', CFG.VW / 2, CFG.VH - 54);
+      ctx.fillText('waiting for the host…', CFG.VW / 2, CFG.VH - 54);
       ctx.globalAlpha = 1;
     }
     // status line
@@ -526,7 +526,7 @@ const MPUI = {
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(246,226,184,0.55)';
     const n = MP.roster().length;
-    ctx.fillText(Net.status === 'ready' ? `${n} luchador${n === 1 ? '' : 'es'} en el vestidor` : 'conectando…', 44, CFG.VH - 96);
+    ctx.fillText(Net.status === 'ready' ? `${n} fighter${n === 1 ? '' : 's'} in the lobby` : 'connecting…', 44, CFG.VH - 96);
     // holding card for late joiners / quitters while a match runs
     if (holding) {
       ctx.save();
@@ -537,11 +537,11 @@ const MPUI = {
       ctx.lineWidth = 3;
       ctx.strokeRect(-330, -70, 660, 140);
       ctx.restore();
-      UI.poster(ctx, 'PARTIDA EN CURSO', CFG.VW / 2, 400, 44, { fill: CFG.C.gold, rot: 0 });
+      UI.poster(ctx, 'MATCH IN PROGRESS', CFG.VW / 2, 400, 44, { fill: CFG.C.gold, rot: 0 });
       UI.hudFont(ctx, 20);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffd9a0';
-      ctx.fillText('espera en el vestidor — entras en la próxima pelea', CFG.VW / 2, 448);
+      ctx.fillText("wait in the lobby — you're in the next fight", CFG.VW / 2, 448);
     }
   },
 
@@ -551,7 +551,7 @@ const MPUI = {
     UI.hudFont(ctx, 20);
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(246,226,184,0.7)';
-    ctx.fillText('LUCHADORES', x, 208);
+    ctx.fillText('FIGHTERS', x, 208);
     for (let i = 0; i < CFG.MP.MAX_PLAYERS; i++) {
       const y = 220 + i * pitch;
       const r = rows[i];
@@ -579,7 +579,7 @@ const MPUI = {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = CFG.C.ink;
-        ctx.fillText(r.name + (r.isSelf ? '  (TÚ)' : '') + (r.spec ? '  · espera' : ''), tx, 2);
+        ctx.fillText(r.name + (r.isSelf ? '  (YOU)' : '') + (r.spec ? '  · waiting' : ''), tx, 2);
         // ping
         if (!r.isSelf) {
           UI.hudFont(ctx, 18);
@@ -598,7 +598,7 @@ const MPUI = {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(246,226,184,0.8)';
-        ctx.fillText('— libre —', 0, 2);
+        ctx.fillText('— open —', 0, 2);
         ctx.globalAlpha = 1;
       }
       ctx.restore();
@@ -636,7 +636,7 @@ const MPUI = {
     UI.hudFont(ctx, 20);
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(246,226,184,0.7)';
-    ctx.fillText('MODO', 640, 250);
+    ctx.fillText('MODE', 640, 250);
     // mode segments
     const seg = (r, label, active) => {
       ctx.save();
@@ -653,8 +653,8 @@ const MPUI = {
       ctx.fillText(label, r[0] + r[2] / 2, r[1] + r[3] / 2 + 2);
       ctx.restore();
     };
-    seg(this.R.modeFfa, 'TODOS CONTRA TODOS', MP.cfg.mode === 'ffa');
-    seg(this.R.modeTdm, 'EQUIPOS', MP.cfg.mode === 'tdm');
+    seg(this.R.modeFfa, 'FREE-FOR-ALL', MP.cfg.mode === 'ffa');
+    seg(this.R.modeTdm, 'TEAMS', MP.cfg.mode === 'tdm');
 
     const stepper = (label, value, rl, rr, y) => {
       UI.hudFont(ctx, 20);
@@ -670,8 +670,8 @@ const MPUI = {
       ctx.fillStyle = CFG.C.paper;
       ctx.fillText(value, (rl[0] + rl[2] + rr[0]) / 2, y + 28);
     };
-    stepper('LÍMITE DE BAJAS', String(MP.cfg.frag), this.R.fragL, this.R.fragR, 328);
-    stepper('TIEMPO', `${Math.round(MP.cfg.time / 60)} MIN`, this.R.timeL, this.R.timeR, 388);
+    stepper('FRAG LIMIT', String(MP.cfg.frag), this.R.fragL, this.R.fragR, 328);
+    stepper('TIME', `${Math.round(MP.cfg.time / 60)} MIN`, this.R.timeL, this.R.timeR, 388);
 
     if (MP.cfg.mode === 'tdm') {
       const cols = [
@@ -703,18 +703,18 @@ const MPUI = {
       UI.hudFont(ctx, 14);
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(246,226,184,0.5)';
-      ctx.fillText('clic en el otro equipo para cambiarte', 915, this.R.teamA[1] + this.R.teamA[3] + 6);
+      ctx.fillText('click the other team to switch sides', 915, this.R.teamA[1] + this.R.teamA[3] + 6);
     } else {
       UI.hudFont(ctx, 16);
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(246,226,184,0.45)';
-      ctx.fillText('cada luchador por su cuenta — el primero al límite gana', 915, 500);
+      ctx.fillText('every fighter for themselves — first to the limit wins', 915, 500);
     }
     if (!isHost && !holding) {
       UI.hudFont(ctx, 15);
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(246,226,184,0.5)';
-      ctx.fillText('el anfitrión decide el modo y los límites', 915, 648);
+      ctx.fillText('the host sets the mode and limits', 915, 648);
     }
   },
 
@@ -726,7 +726,7 @@ const MPUI = {
     ctx.translate(24, 26);
     ctx.rotate(-0.02);
     UI.bar(ctx, 0, 0, 250, 18, p.hp / p.maxHp,
-      p.hp < 30 && Math.sin(Game.time * 10) > 0 ? '#ff4d33' : '#7ed957', 'SALUD');
+      p.hp < 30 && Math.sin(Game.time * 10) > 0 ? '#ff4d33' : '#7ed957', 'HEALTH');
     ctx.restore();
     UI.drawWeaponPanel(ctx, p);
 
@@ -746,7 +746,7 @@ const MPUI = {
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(25,12,5,0.85)';
-    const modeStr = `${MP.cfg.mode === 'tdm' ? 'EQUIPOS' : 'TODOS CONTRA TODOS'} · BAJAS A ${MP.cfg.frag}`;
+    const modeStr = `${MP.cfg.mode === 'tdm' ? 'TEAMS' : 'FREE-FOR-ALL'} · FIRST TO ${MP.cfg.frag}`;
     ctx.strokeText(modeStr, CFG.VW / 2, 76);
     ctx.fillStyle = '#ffd9a0';
     ctx.fillText(modeStr, CFG.VW / 2, 76);
@@ -776,7 +776,7 @@ const MPUI = {
       ctx.textAlign = 'right';
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(25,12,5,0.85)';
-      const str = `${mine ? mine.k : 0} BAJAS`;
+      const str = `${mine ? mine.k : 0} FRAGS`;
       ctx.strokeText(str, CFG.VW - 26, 52);
       ctx.fillStyle = CFG.C.paper;
       ctx.fillText(str, CFG.VW - 26, 52);
@@ -784,7 +784,7 @@ const MPUI = {
       if (lead) {
         UI.hudFont(ctx, 18);
         ctx.lineWidth = 3;
-        const ls = lead.self ? 'VAS GANANDO' : `LÍDER: ${lead.n} ${lead.k}`;
+        const ls = lead.self ? 'YOU LEAD' : `LEADER: ${lead.n} ${lead.k}`;
         ctx.strokeText(ls, CFG.VW - 26, 78);
         ctx.fillStyle = CFG.C.gold;
         ctx.fillText(ls, CFG.VW - 26, 78);
@@ -797,12 +797,12 @@ const MPUI = {
     if (MP.respawnT > 0) {
       ctx.fillStyle = 'rgba(24,10,4,0.45)';
       ctx.fillRect(0, 0, CFG.VW, CFG.VH);
-      UI.poster(ctx, `¡RENACES EN ${Math.ceil(MP.respawnT)}!`, CFG.VW / 2, CFG.VH / 2 - 46, 60, { fill: CFG.C.teal, rot: 0 });
+      UI.poster(ctx, `RESPAWN IN ${Math.ceil(MP.respawnT)}!`, CFG.VW / 2, CFG.VH / 2 - 46, 60, { fill: CFG.C.teal, rot: 0 });
       if (MP.lastKillerName) {
         UI.hudFont(ctx, 22);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffd9a0';
-        ctx.fillText(`te tumbó ${MP.lastKillerName}`, CFG.VW / 2, CFG.VH / 2 + 8);
+        ctx.fillText(`taken down by ${MP.lastKillerName}`, CFG.VW / 2, CFG.VH / 2 + 8);
       }
     }
 
@@ -820,9 +820,9 @@ const MPUI = {
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(25,12,5,0.85)';
       let txt;
-      if (e.type === 'kill') txt = e.kn ? `${e.kn} ▸ ${e.vn}` : `${e.vn} se autodestruyó`;
-      else if (e.type === 'leave') txt = `${e.vn} se desconectó`;
-      else txt = `${e.vn} entró al vestidor`;
+      if (e.type === 'kill') txt = e.kn ? `${e.kn} ▸ ${e.vn}` : `${e.vn} self-destructed`;
+      else if (e.type === 'leave') txt = `${e.vn} disconnected`;
+      else txt = `${e.vn} joined the lobby`;
       ctx.strokeText(txt, CFG.VW - 26, y);
       if (e.type === 'kill') {
         ctx.fillStyle = MP.cfg.mode === 'tdm' && e.kn
@@ -855,10 +855,10 @@ const MPUI = {
     UI.hudFont(ctx, 20);
     ctx.fillStyle = 'rgba(42,24,16,0.65)';
     ctx.textAlign = 'left';
-    ctx.fillText('LUCHADOR', -W2 / 2 + 30, -H2 / 2 + 42);
+    ctx.fillText('FIGHTER', -W2 / 2 + 30, -H2 / 2 + 42);
     ctx.textAlign = 'right';
-    ctx.fillText('BAJAS', W2 / 2 - 200, -H2 / 2 + 42);
-    ctx.fillText('MUERTES', W2 / 2 - 100, -H2 / 2 + 42);
+    ctx.fillText('FRAGS', W2 / 2 - 200, -H2 / 2 + 42);
+    ctx.fillText('DEATHS', W2 / 2 - 100, -H2 / 2 + 42);
     if (!final) ctx.fillText('PING', W2 / 2 - 24, -H2 / 2 + 42);
 
     let y = -H2 / 2 + 66;
@@ -870,7 +870,7 @@ const MPUI = {
       UI.hudFont(ctx, final ? 20 : 22);
       ctx.textAlign = 'left';
       ctx.fillStyle = r.gone ? 'rgba(42,24,16,0.4)' : CFG.C.ink;
-      ctx.fillText(`${final && rank != null ? rank + '. ' : ''}${r.n}${r.gone ? ' · salió' : ''}`, -W2 / 2 + 30, y + 8);
+      ctx.fillText(`${final && rank != null ? rank + '. ' : ''}${r.n}${r.gone ? ' · left' : ''}`, -W2 / 2 + 30, y + 8);
       ctx.textAlign = 'right';
       ctx.fillText(String(r.k), W2 / 2 - 200, y + 8);
       ctx.fillText(String(r.d), W2 / 2 - 100, y + 8);
@@ -907,7 +907,7 @@ const MPUI = {
       UI.poster(ctx, String(n), 0, 0, 150, { rot: 0 });
       ctx.restore();
     } else {
-      UI.poster(ctx, '¡DALE!', CFG.VW / 2, CFG.VH / 2 - 60, 120, { fill: CFG.C.gold, rot: -0.02 });
+      UI.poster(ctx, 'GO!', CFG.VW / 2, CFG.VH / 2 - 60, 120, { fill: CFG.C.gold, rot: -0.02 });
     }
   },
 
@@ -918,26 +918,26 @@ const MPUI = {
       ? `rgba(60,44,4,${0.55 + Math.sin(Game.time * 1.5) * 0.05})`
       : `rgba(70,8,4,${0.5 + Math.sin(Game.time * 1.5) * 0.05})`;
     ctx.fillRect(0, 0, CFG.VW, CFG.VH);
-    let head = '¡EMPATE!', color = CFG.C.paper;
-    if (w && w.type === 'player') { head = `¡${w.name} GANA!`; color = won ? CFG.C.gold : '#ff5a3c'; }
-    else if (w && w.type === 'team') { head = `¡GANAN LOS ${w.name}!`; color = CFG.MP.TEAMS[w.team].c; }
+    let head = 'TIE GAME!', color = CFG.C.paper;
+    if (w && w.type === 'player') { head = `${w.name} WINS!`; color = won ? CFG.C.gold : '#ff5a3c'; }
+    else if (w && w.type === 'team') { head = `${w.name} TEAM WINS!`; color = CFG.MP.TEAMS[w.team].c; }
     UI.poster(ctx, head, CFG.VW / 2, 180, 76, { fill: color });
     if (won) {
       const pulse = 1 + Math.sin(Game.time * 6) * 0.06;
       ctx.save();
       ctx.translate(CFG.VW / 2, 242);
       ctx.scale(pulse, pulse);
-      UI.poster(ctx, '¡ERES LA LOCURA TOTAL!', 0, 0, 30, { fill: CFG.C.gold, rot: -0.03 });
+      UI.poster(ctx, 'YOU ARE TOTAL MADNESS!', 0, 0, 30, { fill: CFG.C.gold, rot: -0.03 });
       ctx.restore();
     }
     this.drawScoreboard(ctx, true);
     if (MP.isHost()) {
-      this.button(ctx, this.R.endBack, 'AL VESTIDOR', { size: 28 });
+      this.button(ctx, this.R.endBack, 'BACK TO LOBBY', { size: 28 });
     } else {
       UI.hudFont(ctx, 22);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffd9a0';
-      ctx.fillText(`al vestidor en ${Math.ceil(MP.endT)}s…`, CFG.VW / 2, 698);
+      ctx.fillText(`back to lobby in ${Math.ceil(MP.endT)}s…`, CFG.VW / 2, 698);
     }
   },
 };

@@ -16,11 +16,11 @@ const CFG = {
   },
 
   WEAPONS: {
-    pistols:  { name: 'DUAL PISTOLAS', rate: 7.5,  dmg: 13,  spd: 950, spread: 0.055, pellets: 1, kick: 2.2, sfx: 'pistol',  tracer: '#ffd98a' },
-    smg:      { name: 'LA CHICHARRA',  rate: 12.5, dmg: 10,  spd: 900, spread: 0.11,  pellets: 1, kick: 1.6, sfx: 'smg',     tracer: '#ffe8b0', clip: 150 },
-    shotgun:  { name: 'LA ESCOPETA',   rate: 1.35, dmg: 9,   spd: 820, spread: 0.30,  pellets: 7, kick: 9,   sfx: 'shotgun', tracer: '#ffc27a', clip: 30 },
-    golden:   { name: 'PISTOLA DE ORO', rate: 3.2, dmg: 999, spd: 1100, spread: 0.0,  pellets: 1, kick: 6,   sfx: 'golden',  tracer: '#ffe14d', clip: 8 },
-    mariachi: { name: 'EL MARIACHI',   rate: 15,   dmg: 11,  spd: 950, spread: 0.16,  pellets: 2, kick: 2.5, sfx: 'smg',     tracer: '#ffdf3d' },
+    pistols:  { name: 'DUAL PISTOLS',  rate: 7.5,  dmg: 13,  spd: 950, spread: 0.055, pellets: 1, kick: 2.2, sfx: 'pistol',  tracer: '#ffd98a' },
+    smg:      { name: 'THE BUZZSAW',   rate: 12.5, dmg: 10,  spd: 900, spread: 0.11,  pellets: 1, kick: 1.6, sfx: 'smg',     tracer: '#ffe8b0', clip: 150 },
+    shotgun:  { name: 'THE SHOTGUN',   rate: 1.35, dmg: 9,   spd: 820, spread: 0.30,  pellets: 7, kick: 9,   sfx: 'shotgun', tracer: '#ffc27a', clip: 30 },
+    golden:   { name: 'GOLDEN GUN',    rate: 3.2,  dmg: 999, spd: 1100, spread: 0.0,  pellets: 1, kick: 6,   sfx: 'golden',  tracer: '#ffe14d', clip: 8 },
+    mariachi: { name: 'THE MARIACHI',  rate: 15,   dmg: 11,  spd: 950, spread: 0.16,  pellets: 2, kick: 2.5, sfx: 'smg',     tracer: '#ffdf3d' },
   },
 
   ENEMIES: {
@@ -28,14 +28,14 @@ const CFG = {
     machete: { hp: 24,  spd: 232, r: 12, rangeMin: 0,   rangeMax: 0,   windup: 0.34, fireCd: 1.0,  burst: 0, dmg: 16, bulletSpd: 0,   spread: 0,    score: 125, name: 'machetero', melee: true },
     runner:  { hp: 26,  spd: 178, r: 11, rangeMin: 150, rangeMax: 280, windup: 0.36, fireCd: 1.5,  burst: 3, dmg: 7,  bulletSpd: 420, spread: 0.14, score: 150, name: 'corredor' },
     heavy:   { hp: 85,  spd: 72,  r: 15, rangeMin: 70,  rangeMax: 190, windup: 0.55, fireCd: 1.8,  burst: 1, dmg: 11, bulletSpd: 400, spread: 0.32, score: 250, name: 'gordo', pellets: 5 },
-    jefe:    { hp: 700, spd: 62,  r: 21, rangeMin: 160, rangeMax: 420, windup: 0.85, fireCd: 3.2,  burst: 14, dmg: 7, bulletSpd: 430, spread: 0.13, score: 1500, name: 'EL JEFE', boss: true },
+    jefe:    { hp: 700, spd: 62,  r: 21, rangeMin: 160, rangeMax: 420, windup: 0.85, fireCd: 3.2,  burst: 14, dmg: 7, bulletSpd: 430, spread: 0.13, score: 1500, name: 'THE BOSS', boss: true },
   },
 
   LOCO: {
-    mariachi: { name: 'EL MARIACHI', dur: 9,   icon: 'guitar' },
-    tornado:  { name: 'EL TORNADO',  dur: 2.4, icon: 'tornado', dps: 130, radius: 78 },
-    golden:   { name: 'PISTOLA DE ORO', dur: 0, icon: 'gun' },
-    pinata:   { name: 'PIÑATA EXPLOSIVA', dur: 0, icon: 'pinata', blastR: 135, blastDmg: 130, shards: 22 },
+    mariachi: { name: 'THE MARIACHI', dur: 9,   icon: 'guitar' },
+    tornado:  { name: 'THE TORNADO',  dur: 2.4, icon: 'tornado', dps: 130, radius: 78 },
+    golden:   { name: 'GOLDEN GUN', dur: 0, icon: 'gun' },
+    pinata:   { name: 'EXPLOSIVE PIÑATA', dur: 0, icon: 'pinata', blastR: 135, blastDmg: 130, shards: 22 },
   },
 
   DROPS: { health: 0.11, ammo: 0.16, loco: 0.05, rebound: 0.035 },
@@ -44,8 +44,8 @@ const CFG = {
     decay: 3.4,               // seconds without a kill before combo resets
     // streak names shown as the combo climbs
     tags: [
-      [2, '¡Bueno!'], [4, '¡Muy Bien!'], [6, '¡Órale!'], [8, '¡Chido!'],
-      [11, '¡LOCO!'], [15, '¡TOTAL LOCURA!'],
+      [2, 'Nice!'], [4, 'Very Nice!'], [6, 'Slick!'], [8, 'Stylish!'],
+      [11, 'CRAZY!'], [15, 'TOTAL MADNESS!'],
     ],
   },
 
@@ -76,8 +76,8 @@ const CFG = {
       { jacket: '#30343a', rim: '#c9ced4', band: '#ff5a1f' },
     ],
     TEAMS: [
-      { key: 0, name: 'ROJOS', jacket: '#7a2f2f', rim: '#ff8a7a', band: '#ff5a1f', c: '#ff5a1f' },
-      { key: 1, name: 'VERDES', jacket: '#2f5a4a', rim: '#7ef0d9', band: '#22b8a8', c: '#22b8a8' },
+      { key: 0, name: 'RED', jacket: '#7a2f2f', rim: '#ff8a7a', band: '#ff5a1f', c: '#ff5a1f' },
+      { key: 1, name: 'GREEN', jacket: '#2f5a4a', rim: '#7ef0d9', band: '#22b8a8', c: '#22b8a8' },
     ],
   },
 

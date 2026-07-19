@@ -35,7 +35,7 @@ const Ent = {
       p.locoT -= rawDt;
       if (p.locoT <= 0) {
         p.locoActive = null;
-        FX.floater(p.x, p.y - 26, 'SE ACABÓ', { color: '#ffd9a0' });
+        FX.floater(p.x, p.y - 26, "IT'S OVER", { color: '#ffd9a0' });
       }
     }
     if (p.locoActive === 'golden' && p.ammo.golden <= 0) p.locoActive = null;
@@ -133,7 +133,7 @@ const Ent = {
         // fall back to the other clip weapon if it still has banked ammo
         const other = wkey === 'smg' ? 'shotgun' : 'smg';
         p.weapon = p.ammo[other] > 0 ? other : 'pistols';
-        FX.floater(p.x, p.y - 26, '¡SIN BALAS!', { color: '#ffd9a0' });
+        FX.floater(p.x, p.y - 26, 'OUT OF AMMO!', { color: '#ffd9a0' });
         AudioSys.sfx('dryfire');
         return;
       }
@@ -676,7 +676,7 @@ const Ent = {
     switch (pk.type) {
       case 'health':
         p.hp = Math.min(p.maxHp, p.hp + 30);
-        FX.floater(p.x, p.y - 26, '+SALUD', { color: '#7ed957' });
+        FX.floater(p.x, p.y - 26, '+HEALTH', { color: '#7ed957' });
         break;
       case 'smg':
         p.ammo.smg += 90;
@@ -697,7 +697,7 @@ const Ent = {
       case 'rebound':
         if (p.rebounds < CFG.PLAYER.maxRebounds) {
           p.rebounds++;
-          FX.floater(p.x, p.y - 26, '+REBOTE', { color: CFG.C.teal, scale: 1.2 });
+          FX.floater(p.x, p.y - 26, '+REBOUND', { color: CFG.C.teal, scale: 1.2 });
         } else {
           Game.addScore(500, p.x, p.y);
         }
